@@ -1,0 +1,196 @@
+:root {
+  --lux-bg-dark: #0E0E10;
+  --lux-bg-light: #F7F5F1;
+  --lux-ink: #16151A;
+  --lux-ink-soft: #77746E;
+  --lux-paper: #FFFFFF;
+  --lux-accent: #B08D57;
+  --lux-line-dark: rgba(255,255,255,.18);
+  --lux-line-light: rgba(22,21,26,.12);
+  --font-lux-display: 'Fraunces', serif;
+}
+
+.lux-eyebrow {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+/* ---------- Login ---------- */
+.lux-login-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.lux-login-panel {
+  background: var(--lux-bg-dark);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 64px;
+  position: relative;
+}
+
+.lux-login-panel .lux-eyebrow { color: var(--lux-accent); margin-bottom: 24px; }
+
+.lux-login-statement {
+  font-family: var(--font-lux-display);
+  font-size: 40px;
+  line-height: 1.25;
+  font-weight: 500;
+  max-width: 420px;
+}
+
+.lux-login-panel__rule {
+  width: 48px;
+  height: 2px;
+  background: var(--lux-accent);
+  margin-top: 32px;
+}
+
+.lux-form-panel {
+  background: var(--lux-bg-light);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+}
+
+.lux-form-card { width: 100%; max-width: 360px; }
+
+.lux-form-card h2 {
+  font-family: var(--font-lux-display);
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--lux-ink);
+  margin-bottom: 32px;
+}
+
+.lux-field { margin-bottom: 24px; }
+
+.lux-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--lux-ink-soft);
+  margin-bottom: 8px;
+}
+
+.lux-field input {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--lux-line-light);
+  background: transparent;
+  padding: 10px 2px;
+  font-size: 15px;
+  color: var(--lux-ink);
+  font-family: var(--font-body);
+  transition: border-color .2s;
+}
+.lux-field input:focus { outline: none; border-bottom-color: var(--lux-ink); }
+
+.lux-btn-outline {
+  width: 100%;
+  padding: 14px;
+  background: transparent;
+  border: 1px solid var(--lux-ink);
+  color: var(--lux-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.lux-btn-outline:hover { background: var(--lux-ink); color: #fff; }
+
+.lux-error { font-size: 13px; color: #B23A3A; margin-bottom: 16px; }
+
+/* ---------- Sorteos público ---------- */
+.lux-hero {
+  background: var(--lux-bg-dark);
+  color: #fff;
+  padding: 80px 64px 56px;
+}
+
+.lux-hero .lux-eyebrow { color: var(--lux-accent); margin-bottom: 16px; }
+
+.lux-hero h1 {
+  font-family: var(--font-lux-display);
+  font-size: 52px;
+  font-weight: 500;
+}
+
+.lux-public-body { background: var(--lux-bg-light); padding: 56px 64px 80px; }
+
+.lux-mensaje {
+  max-width: 640px;
+  margin: 0 auto 32px;
+  padding: 14px 18px;
+  background: #fff;
+  border-left: 3px solid var(--lux-accent);
+  font-size: 14px;
+  color: var(--lux-ink);
+}
+
+.lux-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 40px;
+}
+
+.lux-card { background: transparent; }
+
+.lux-card__media {
+  aspect-ratio: 4 / 3;
+  background: #E7E3DB center/cover no-repeat;
+  margin-bottom: 20px;
+}
+
+.lux-card__title {
+  font-family: var(--font-lux-display);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--lux-ink);
+  margin-bottom: 6px;
+}
+
+.lux-card__desc { color: var(--lux-ink-soft); font-size: 14px; margin-bottom: 16px; }
+
+.lux-card__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--lux-line-light);
+  padding-top: 14px;
+}
+
+.lux-card__price {
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--lux-ink-soft);
+}
+
+.lux-card__price strong { color: var(--lux-ink); font-size: 15px; }
+
+.lux-card__winner {
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--lux-accent);
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .lux-login-shell { grid-template-columns: 1fr; }
+  .lux-login-panel { display: none; }
+  .lux-hero, .lux-public-body { padding-left: 24px; padding-right: 24px; }
+}
