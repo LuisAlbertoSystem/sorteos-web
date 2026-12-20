@@ -1,193 +1,195 @@
 import { useEffect, useState } from "react";
-import api from "../../api/axios";
+import { Pencil, Trash2, ImagePlus, Trophy, Plus, X } from "lucide-react";
+import api, { archivoUrl } from "../../api/axios";
 import AdminLayout from "../../layouts/AdminLayout";
-import { Pencil, Trash2, ImagePlus, Trophy } from "lucide-react";
+import { Badge, Reveal } from "../../components/ui";
+import { monto, mensajeError } from "../../lib/format";
 
-function FinalizarSorteo({ sorteo, onFinalizado }) {
-  const [numero, setNumero] = useState("");
-  const [mensaje, setMensaje] = useState("");
-
-  const handleFinalizar = async (e) => {
-    e.preventDefault();
-    setMensaje("");
-    try {
-      await api.post(`/sorteos/${sorteo.id}/finalizar`, { numeroGanador: Number(numero) });
-      setNumero("");
-      onFinalizado();
-    } catch (err) {
-      setMensaje(err.response?.data?.mensaje || "Error al finalizar");
-    }
-  };
-
-  if (sorteo.estado === "FINALIZADO") {
-    return (
-      <div className="ticket-chip" style={{ borderStyle: "solid", borderColor: "var(--color-success)", color: "var(--color-success)" }}>
-        <Trophy size={14} /> {sorteo.ganadorNombre}
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={handleFinalizar} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-      <input
-        type="number"
-        placeholder="N° tómbola"
-        value={numero}
-        onChange={(e) => setNumero(e.target.value)}
-        className="input"
-        style={{ width: 100 }}
-        required
-      />
-      <button type="submit" className="btn btn-primary">Finalizar</button>
-      {mensaje && <span style={{ fontSize: 12, color: "var(--color-danger)" }}>{mensaje}</span>}
-    </form>
-  );
-}
-
-function SubirImagen({ sorteo, onSubido }) {
-  const [subiendo, setSubiendo] = useState(false);
-
-  const handleChange = async (e) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
-    setSubiendo(true);
-    const formData = new FormData();
-    formData.append("archivo", archivo);
-    try {
-      await api.post(`/sorteos/${sorteo.id}/imagen`, formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-      onSubido();
-    } catch {
-      // silencioso, se puede reintentar
-    } finally {
-      setSubiendo(false);
-    }
-  };
-
-  return (
-    <label className="btn btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-      <ImagePlus size={14} />
-      {subiendo ? "Subiendo..." : "Imagen"}
-      <input type="file" accept="image/*" onChange={handleChange} style={{ display: "none" }} />
-    </label>
-  );
-}
+const VACIO = { titulo: "", descripcion: "", totalNumeros: "", precioPorNumero: "" };
 
 function AdminSorteos() {
   const [sorteos, setSorteos] = useState([]);
   const [editando, setEditando] = useState(null);
-  const [form, setForm] = useState({ titulo: "", descripcion: "", totalNumeros: "", precioPorNumero: "" });
-  const [mensaje, setMensaje] = useState("");
+  const [form, setForm] = useState(VACIO);
+  const [mensaje, setMensaje] = useState({ tipo: "", texto: "" });
+  const [mostrarForm, setMostrarForm] = useState(false);
 
-  const cargarSorteos = () => {
-    api.get("/sorteos").then((res) => setSorteos(res.data)).catch(() => setMensaje("Error al cargar sorteos"));
+  const cargar = () =>
+    api.get("/sorteos").then((r) => setSorteos(r.data)).catch(() => setMensaje({ tipo: "error", texto: "Error al cargar sorteos" }));
+
+  useEffect(() => { cargar(); }, []);
+
+  const cambiar = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const cerrarForm = () => {
+    setEditando(null);
+    setForm(VACIO);
+    setMostrarForm(false);
   };
 
-  useEffect(() => { cargarSorteos(); }, []);
-
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const handleSubmit = async (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
-    setMensaje("");
+    setMensaje({ tipo: "", texto: "" });
     try {
       if (editando) {
         await api.put(`/sorteos/${editando.id}`, form);
+        setMensaje({ tipo: "ok", texto: "Sorteo actualizado" });
       } else {
         await api.post("/sorteos", form);
+        setMensaje({ tipo: "ok", texto: "Sorteo creado. Sus números ya están listos." });
       }
-      setForm({ titulo: "", descripcion: "", totalNumeros: "", precioPorNumero: "" });
-      setEditando(null);
-      cargarSorteos();
-    } catch {
-      setMensaje("Error al guardar. Revisa los campos.");
+      cerrarForm();
+      cargar();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: mensajeError(err, "Error al guardar. Revisa los campos.") });
     }
   };
 
-  const handleEditar = (sorteo) => {
-    setEditando(sorteo);
+  const editar = (s) => {
+    setEditando(s);
+    setMostrarForm(true);
     setForm({
-      titulo: sorteo.titulo,
-      descripcion: sorteo.descripcion || "",
-      totalNumeros: sorteo.totalNumeros,
-      precioPorNumero: sorteo.precioPorNumero
+      titulo: s.titulo,
+      descripcion: s.descripcion || "",
+      totalNumeros: s.totalNumeros,
+      precioPorNumero: s.precioPorNumero,
     });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleEliminar = async (id) => {
-    if (!confirm("¿Eliminar este sorteo?")) return;
-    await api.delete(`/sorteos/${id}`);
-    cargarSorteos();
+  const eliminar = async (id) => {
+    if (!confirm("¿Eliminar este sorteo? Solo se permite si no tiene números reservados o vendidos.")) return;
+    try {
+      await api.delete(`/sorteos/${id}`);
+      setMensaje({ tipo: "ok", texto: "Sorteo eliminado" });
+      cargar();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo eliminar") });
+    }
   };
 
-  const badgeClass = { ACTIVO: "badge-active", FINALIZADO: "badge-finished", CANCELADO: "badge-cancelled" };
+  const subirImagen = async (id, archivo) => {
+    const datos = new FormData();
+    datos.append("archivo", archivo);
+    try {
+      await api.post(`/sorteos/${id}/imagen`, datos);
+      cargar();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo subir la imagen") });
+    }
+  };
+
+  const cancelar = async (id) => {
+    if (!confirm("¿Cancelar este sorteo? Se liberan los números reservados y, si hay números pagados, se crean devoluciones pendientes en Finanzas.")) return;
+    try {
+      await api.post(`/sorteos/${id}/cancelar`);
+      setMensaje({ tipo: "ok", texto: "Sorteo cancelado" });
+      cargar();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo cancelar") });
+    }
+  };
+
+  const finalizar = async (id, numero) => {
+    if (!confirm(`¿Finalizar el sorteo con el número ${numero}? Se notificará al ganador por correo.`)) return;
+    try {
+      await api.post(`/sorteos/${id}/finalizar`, { numeroGanador: Number(numero) });
+      setMensaje({ tipo: "ok", texto: "Sorteo finalizado. ¡Felicidades al ganador!" });
+      cargar();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: mensajeError(err, "Error al finalizar") });
+    }
+  };
+
+  const accion = (
+    <button className="btn btn-primary" onClick={() => (mostrarForm ? cerrarForm() : setMostrarForm(true))}>
+      {mostrarForm ? <><X size={16} /> Cerrar</> : <><Plus size={16} /> Nuevo sorteo</>}
+    </button>
+  );
 
   return (
-    <AdminLayout eyebrow="Panel administrativo" title="Sorteos">
-      <div className="card" style={{ padding: 24, marginBottom: 32 }}>
-        <h3 style={{ marginBottom: 16, fontSize: 16 }}>
-          {editando ? `Editando: ${editando.titulo}` : "Crear nuevo sorteo"}
-        </h3>
-        <form onSubmit={handleSubmit} className="form-grid">
-          <input name="titulo" placeholder="Título" value={form.titulo} onChange={handleChange} required className="input" />
-          <input name="descripcion" placeholder="Descripción" value={form.descripcion} onChange={handleChange} className="input" />
-          <input name="totalNumeros" type="number" placeholder="Total de números" value={form.totalNumeros} onChange={handleChange} required className="input" />
-          <input name="precioPorNumero" type="number" step="0.01" placeholder="Precio por número" value={form.precioPorNumero} onChange={handleChange} required className="input" />
-        </form>
-        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-          <button onClick={handleSubmit} className="btn btn-primary">
-            {editando ? "Guardar cambios" : "Crear sorteo"}
-          </button>
-          {editando && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => { setEditando(null); setForm({ titulo: "", descripcion: "", totalNumeros: "", precioPorNumero: "" }); }}
-            >
-              Cancelar
-            </button>
-          )}
-        </div>
-        {mensaje && <p style={{ color: "var(--color-danger)", fontSize: 13, marginTop: 10 }}>{mensaje}</p>}
-      </div>
+    <AdminLayout eyebrow="Gestión" title="Sorteos" acciones={accion}>
+      {mensaje.texto && <div className={`msg ${mensaje.tipo === "ok" ? "msg-ok" : "msg-error"}`}>{mensaje.texto}</div>}
 
-      <div className="sorteos-grid">
-        {sorteos.map((s) => (
-          <div key={s.id} className="card sorteo-card">
-            <div
-              className="sorteo-card__media"
-              style={s.imagenUrl ? { backgroundImage: `url(http://localhost:8080${s.imagenUrl})` } : {}}
-            >
-              {!s.imagenUrl && "Sin imagen"}
+      {mostrarForm && (
+        <Reveal className="card panel" style={{ marginBottom: 24 }}>
+          <h3>{editando ? `Editando: ${editando.titulo}` : "Crear nuevo sorteo"}</h3>
+          <p className="muted" style={{ marginBottom: 16 }}>
+            {editando ? "Si subes la cantidad de números, se agregan los nuevos." : "Se generan automáticamente todos los números."}
+          </p>
+          <form onSubmit={guardar}>
+            <div className="form-grid">
+              <div className="field"><label>Título</label><input className="input" name="titulo" value={form.titulo} onChange={cambiar} required /></div>
+              <div className="field"><label>Descripción</label><input className="input" name="descripcion" value={form.descripcion} onChange={cambiar} /></div>
+              <div className="field"><label>Total de números</label><input className="input" type="number" min="1" name="totalNumeros" value={form.totalNumeros} onChange={cambiar} required /></div>
+              <div className="field"><label>Precio por número (S/)</label><input className="input" type="number" step="0.01" min="0.01" name="precioPorNumero" value={form.precioPorNumero} onChange={cambiar} required /></div>
             </div>
-            <div className="sorteo-card__body">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <h3 style={{ fontSize: 16 }}>{s.titulo}</h3>
-                <span className={`badge ${badgeClass[s.estado]}`}>{s.estado}</span>
-              </div>
-              <div className="sorteo-card__meta">
-                <span>{s.totalNumeros} números</span>
-                <span>·</span>
-                <span>S/ {s.precioPorNumero}</span>
-              </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={() => handleEditar(s)} className="btn btn-ghost" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                  <Pencil size={13} /> Editar
-                </button>
-                <button onClick={() => handleEliminar(s.id)} className="btn btn-danger-ghost" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                  <Trash2 size={13} /> Eliminar
-                </button>
-              </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
+              <button type="submit" className="btn btn-primary">{editando ? "Guardar cambios" : "Crear sorteo"}</button>
+              <button type="button" className="btn" onClick={cerrarForm}>Cancelar</button>
             </div>
-            <div className="sorteo-card__footer">
-              <SubirImagen sorteo={s} onSubido={cargarSorteos} />
-              <FinalizarSorteo sorteo={s} onFinalizado={cargarSorteos} />
-            </div>
-          </div>
-        ))}
+          </form>
+        </Reveal>
+      )}
+
+      {sorteos.length === 0 && <div className="card empty">No hay sorteos todavía. Crea el primero.</div>}
+
+      <div className="grid-cards">
+        {sorteos.map((s, i) => {
+          const imagen = archivoUrl(s.imagenUrl);
+          return (
+            <Reveal key={s.id} delay={Math.min(i, 6) * 60}>
+              <div className="card sorteo-card">
+                <div className="sorteo-media" style={imagen ? { backgroundImage: `url("${imagen}")` } : undefined}>
+                  <Badge estado={s.estado} />
+                </div>
+                <div className="sorteo-body">
+                  <h3>{s.titulo}</h3>
+                  <div className="sorteo-meta" style={{ marginTop: 0 }}>
+                    <span className="chip">{s.totalNumeros} números</span>
+                    <span className="chip">{monto(s.precioPorNumero)}</span>
+                    {s.ganadorNombre && <span className="chip"><Trophy size={14} /> {s.ganadorNombre}</span>}
+                  </div>
+
+                  <div className="row-actions" style={{ marginTop: 8 }}>
+                    <button className="btn btn-sm" onClick={() => editar(s)} disabled={s.estado === "FINALIZADO"}>
+                      <Pencil size={14} /> Editar
+                    </button>
+                    <button className="btn btn-sm btn-danger" onClick={() => eliminar(s.id)}>
+                      <Trash2 size={14} /> Eliminar
+                    </button>
+                    <label className="btn btn-sm" style={{ cursor: "pointer" }}>
+                      <ImagePlus size={14} /> Imagen
+                      <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && subirImagen(s.id, e.target.files[0])} />
+                    </label>
+                  </div>
+
+                  {s.estado === "ACTIVO" && (
+                    <FinalizarForm onFinalizar={(n) => finalizar(s.id, n)} />
+                  )}
+                  {s.estado === "ACTIVO" && (
+                    <button className="btn btn-sm btn-danger" style={{ marginTop: 8 }} onClick={() => cancelar(s.id)}>Cancelar sorteo</button>
+                  )}
+                </div>
+              </div>
+            </Reveal>
+          );
+        })}
       </div>
     </AdminLayout>
+  );
+}
+
+function FinalizarForm({ onFinalizar }) {
+  const [numero, setNumero] = useState("");
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); onFinalizar(numero); setNumero(""); }}
+      style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}
+    >
+      <input className="input" type="number" min="0" placeholder="N° tómbola" value={numero} onChange={(e) => setNumero(e.target.value)} style={{ maxWidth: 140 }} required />
+      <button type="submit" className="btn btn-success btn-sm"><Trophy size={14} /> Finalizar</button>
+    </form>
   );
 }
 

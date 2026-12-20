@@ -1,41 +1,49 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
+import { LogOut, LayoutDashboard } from "lucide-react";
+import Armadillo from "./Armadillo";
+import { estaLogueado, esAdmin, cerrarSesion, getCorreo } from "../lib/sesion";
 
 function Navbar() {
   const navigate = useNavigate();
-  const rol = localStorage.getItem("rol");
-  const token = localStorage.getItem("token");
+  useLocation(); // vuelve a renderizar al cambiar de página (refleja el estado de sesión)
+  const logueado = estaLogueado();
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("rol");
-    navigate("/login");
+  const salir = () => {
+    cerrarSesion();
+    navigate("/");
   };
 
+  const link = ({ isActive }) => `nav-link${isActive ? " active" : ""}`;
+
   return (
-    <nav style={{
-      display: "flex", justifyContent: "space-between", alignItems: "center",
-      padding: "12px 24px", background: "#1f3864", color: "white"
-    }}>
-      <div style={{ display: "flex", gap: 20 }}>
-        <Link to="/sorteos" style={{ color: "white" }}>Sorteos</Link>
-        {token && <Link to="/mis-boletos" style={{ color: "white" }}>Mis boletos</Link>}
-        {rol === "ADMIN" && (
-          <>
-            <Link to="/admin" style={{ color: "white" }}>Panel Admin</Link>
-            <Link to="/admin/usuarios" style={{ color: "white" }}>Usuarios</Link>
-          </>
+    <header className="navbar">
+      <Link to="/" className="brand">
+        <span className="brand-mark"><Armadillo size={38} /></span>
+        <span className="gradient-text">Lecherazos</span>
+      </Link>
+
+      <nav className="nav-links">
+        <NavLink to="/sorteos" className={link}>Sorteos</NavLink>
+        {logueado && <NavLink to="/mis-boletos" className={link}>Mis números</NavLink>}
+        {logueado && <NavLink to="/cuenta" className={link}>Mi cuenta</NavLink>}
+        {esAdmin() && (
+          <NavLink to="/admin" className={link}>
+            <LayoutDashboard size={15} style={{ verticalAlign: -3, marginRight: 4 }} />
+            Panel
+          </NavLink>
         )}
-      </div>
-      <div>
-        {token ? (
-          <button onClick={handleLogout} style={{ padding: "6px 12px" }}>
-            Cerrar sesión
+        {logueado ? (
+          <button className="btn btn-sm" onClick={salir} title={getCorreo() || ""}>
+            <LogOut size={15} /> Salir
           </button>
         ) : (
-          <Link to="/login" style={{ color: "white" }}>Iniciar sesión</Link>
+          <>
+            <NavLink to="/login" className={link}>Ingresar</NavLink>
+            <Link to="/registro" className="btn btn-primary btn-sm">Crear cuenta</Link>
+          </>
         )}
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }
 

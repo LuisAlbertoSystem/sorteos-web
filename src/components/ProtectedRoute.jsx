@@ -1,17 +1,15 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { estaLogueado, getRol } from "../lib/sesion";
 
 function ProtectedRoute({ children, rolRequerido }) {
-  const token = localStorage.getItem("token");
-  const rol = localStorage.getItem("rol");
+  const location = useLocation();
 
-  if (!token) {
-    return <Navigate to="/login" />;
+  if (!estaLogueado()) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-
-  if (rolRequerido && rol !== rolRequerido) {
-    return <Navigate to="/sorteos" />;
+  if (rolRequerido && getRol() !== rolRequerido) {
+    return <Navigate to="/sorteos" replace />;
   }
-
   return children;
 }
 

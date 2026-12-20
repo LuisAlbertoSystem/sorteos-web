@@ -1,64 +1,87 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import api from "../api/axios";
+import SorteoCard from "../components/SorteoCard";
+import { Reveal } from "../components/ui";
 
 function Sorteos() {
   const [sorteos, setSorteos] = useState([]);
+  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [mensajeCompra, setMensajeCompra] = useState("");
+  const [filtro, setFiltro] = useState("ACTIVO");
+  const [busqueda, setBusqueda] = useState("");
 
-  const cargarSorteos = () => {
-    api.get("/sorteos").then((res) => setSorteos(res.data)).catch(() => setError("No se pudieron cargar los sorteos"));
-  };
+  useEffect(() => {
+    api.get("/sorteos")
+      .then((r) => setSorteos(r.data))
+      .catch(() => setError("No pudimos cargar los sorteos. Intenta de nuevo."))
+      .finally(() => setCargando(false));
+  }, []);
 
-  useEffect(() => { cargarSorteos(); }, []);
+  const visibles = useMemo(
+    () =>
+      sorteos
+        .filter((s) => s.estado === filtro)
+        .filter((s) => s.titulo.toLowerCase().includes(busqueda.trim().toLowerCase())),
+    [sorteos, filtro, busqueda]
+  );
 
-  const handleComprar = async (sorteoId) => {
-    setMensajeCompra("");
-    try {
-      const response = await api.post(`/boletos/comprar/${sorteoId}`);
-      setMensajeCompra(response.data.mensaje);
-      cargarSorteos();
-    } catch (err) {
-      setMensajeCompra(err.response?.data?.mensaje || "No se pudo completar la compra");
-    }
-  };
+  const tabs = [
+    { key: "ACTIVO", label: "Activos" },
+    { key: "FINALIZADO", label: "Finalizados" },
+  ];
 
   return (
-    <div>
-      <div className="lux-hero">
-        <div className="lux-eyebrow">Edición actual</div>
-        <h1>Sorteos activos</h1>
-      </div>
+    <div className="section" style={{ paddingTop: 40 }}>
+      <Reveal className="section-head">
+        <div>
+          <div className="eyebrow">Participa</div>
+          <h2>Sorteos</h2>
+        </div>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="card" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px", borderRadius: 999 }}>
+            <Search size={16} color="#7f7ca8" />
+            <input
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar sorteo…"
+              style={{ background: "none", border: "none", outline: "none", color: "inherit", font: "inherit", width: 180 }}
+            />
+          </div>
+          <div className="card" style={{ display: "flex", gap: 4, padding: 4, borderRadius: 999 }}>
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setFiltro(t.key)}
+                className={`btn btn-sm ${filtro === t.key ? "btn-primary" : ""}`}
+                style={filtro === t.key ? {} : { border: "none", background: "none" }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Reveal>
 
-      <div className="lux-public-body">
-        {error && <p className="lux-mensaje">{error}</p>}
-        {mensajeCompra && <p className="lux-mensaje">{mensajeCompra}</p>}
+      {error && <div className="msg msg-error">{error}</div>}
 
-        <div className="lux-grid">
-          {sorteos.map((s) => (
-            <div key={s.id} className="lux-card">
-              <div
-                className="lux-card__media"
-                style={s.imagenUrl ? { backgroundImage: `url(http://localhost:8080${s.imagenUrl})` } : {}}
-              />
-              <h3 className="lux-card__title">{s.titulo}</h3>
-              <p className="lux-card__desc">{s.descripcion}</p>
-              <div className="lux-card__meta">
-                <span className="lux-card__price">
-                  {s.totalNumeros} números · <strong>S/ {s.precioPorNumero}</strong>
-                </span>
-                {s.estado === "FINALIZADO" && s.ganadorNombre ? (
-                  <span className="lux-card__winner">Ganador: {s.ganadorNombre}</span>
-                ) : s.estado === "ACTIVO" ? (
-                  <button onClick={() => handleComprar(s.id)} className="lux-btn-outline" style={{ width: "auto", padding: "10px 18px" }}>
-                    Comprar
-                  </button>
-                ) : null}
-              </div>
-            </div>
+      {cargando ? (
+        <div className="grid-cards">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="card" style={{ height: 300, opacity: 0.5, animation: "pulse-glow 2s infinite" }} />
           ))}
         </div>
-      </div>
+      ) : visibles.length === 0 ? (
+        <div className="card empty">No hay sorteos en esta lista todavía.</div>
+      ) : (
+        <div className="grid-cards">
+          {visibles.map((s, i) => (
+            <Reveal key={s.id} delay={Math.min(i, 6) * 70}>
+              <SorteoCard sorteo={s} />
+            </Reveal>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
