@@ -162,7 +162,7 @@ function AdminSorteos() {
     try {
       if (que === "eliminar") await api.delete(`/sorteos/${s.id}`);
       else await api.post(`/sorteos/${s.id}/${que}`);
-      notita({ cerrar: "Ventas cerradas. Esperando la señal…", cancelar: "Sorteo cancelado", eliminar: "Sorteo eliminado", sortear: "¡Sorteado!" }[que]);
+      notita({ cerrar: "Ventas cerradas. El ganador sale en unos segundos…", cancelar: "Sorteo cancelado", eliminar: "Sorteo eliminado", sortear: "¡Sorteado!" }[que]);
       cargar();
     } catch (err) {
       setError(mensajeError(err));

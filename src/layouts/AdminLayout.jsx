@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
-import { Activity, Orbit, Inbox, Users, Settings, HandCoins, LogOut, ArrowUpRight } from "lucide-react";
+import { LayoutDashboard, Ticket, Inbox, Users, Settings, HandCoins, LogOut, ArrowUpRight } from "lucide-react";
 import api from "../api/axios";
 import Marca from "../components/Marca";
 import { cerrarSesion, getCorreo } from "../lib/sesion";
 import { useSondeo } from "../lib/hooks";
 
 const ITEMS = [
-  { to: "/admin", label: "Pulso", icon: Activity, end: true },
+  { to: "/admin", label: "Resumen", icon: LayoutDashboard, end: true },
   { to: "/admin/pagos", label: "Pagos", icon: Inbox, cuenta: true },
-  { to: "/admin/sorteos", label: "Sorteos", icon: Orbit },
+  { to: "/admin/sorteos", label: "Sorteos", icon: Ticket },
   { to: "/admin/finanzas", label: "Finanzas", icon: HandCoins },
-  { to: "/admin/usuarios", label: "Personas", icon: Users },
-  { to: "/admin/configuracion", label: "Ajustes", icon: Settings },
+  { to: "/admin/usuarios", label: "Usuarios", icon: Users },
+  { to: "/admin/configuracion", label: "Configuración", icon: Settings },
 ];
 
 function AdminLayout({ children, etq, titulo, acciones }) {
@@ -27,7 +27,7 @@ function AdminLayout({ children, etq, titulo, acciones }) {
   return (
     <div className="admin">
       <aside className="admin-riel">
-        <Link to="/admin" className="marca"><Marca /> Panel</Link>
+        <Link to="/admin" className="marca"><Marca tam={26} /> <span className="iris-txt">Lecherazos</span></Link>
         {ITEMS.map(({ to, label, icon: Icono, end, cuenta }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `riel-a${isActive ? " active" : ""}`}>
             <Icono size={17} /> {label}

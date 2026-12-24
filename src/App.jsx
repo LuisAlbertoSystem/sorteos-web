@@ -27,6 +27,7 @@ function App() {
 
   return (
     <>
+      <div className="orbs" aria-hidden="true"><span /><span /><span /></div>
       {!pathname.startsWith("/admin") && <Barra />}
       <Routes>
         <Route path="/" element={<Inicio />} />

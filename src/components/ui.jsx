@@ -19,16 +19,15 @@ export function Estado({ estado, texto }) {
   return <span className={`estado ${clase ? `estado-${clase}` : ""}`}>{texto || etq}</span>;
 }
 
-/** Medidor de señal: 24 barras. Verde = vendido, ámbar = reservado. */
-export function Medidor({ vendidos = 0, reservados = 0, total = 0, barras = 24 }) {
-  const on = total ? Math.round((vendidos / total) * barras) : 0;
-  const res = total ? Math.round(((vendidos + reservados) / total) * barras) : 0;
-  const pct = total ? Math.round(((vendidos + reservados) / total) * 100) : 0;
+/** Barra de avance: degradado = vendido, ámbar = apartado mientras pagan. */
+export function Medidor({ vendidos = 0, reservados = 0, total = 0 }) {
+  const v = total ? (vendidos / total) * 100 : 0;
+  const r = total ? (reservados / total) * 100 : 0;
+  const pct = Math.round(v + r);
   return (
     <div className="medidor" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${pct}% tomado`}>
-      {Array.from({ length: barras }, (_, i) => (
-        <i key={i} className={i < on ? "on" : i < res ? "res" : ""} style={{ height: `${40 + (i / barras) * 60}%` }} />
-      ))}
+      <span className="v" style={{ width: `${v}%` }} />
+      <span className="r" style={{ width: `${r}%` }} />
     </div>
   );
 }
@@ -104,17 +103,35 @@ export function Anillo({ restanteMs, totalMs, texto }) {
   const f = totalMs > 0 ? Math.max(0, Math.min(1, restanteMs / totalMs)) : 0;
   const r = 28;
   const largo = 2 * Math.PI * r;
-  const color = f < 0.2 ? "var(--rojo)" : f < 0.5 ? "var(--ambar)" : "var(--senal)";
+  const color = f < 0.2 ? "var(--red)" : f < 0.5 ? "var(--amber)" : "var(--cyan)";
   return (
     <div className="anillo" aria-label={`Quedan ${texto}`}>
       <svg width="64" height="64" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--capa-3)" strokeWidth="3" />
-        <circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round"
+        <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="4" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round"
           strokeDasharray={largo} strokeDashoffset={largo * (1 - f)} style={{ transition: "stroke-dashoffset 1s linear" }} />
       </svg>
       <span style={texto && texto.length > 5 ? { fontSize: 10 } : undefined}>{texto}</span>
     </div>
   );
+}
+
+/** Número que sube desde cero al aparecer (sin animación si la persona la desactivó). */
+export function CuentaArriba({ valor = 0, duracion = 900 }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let cuadro;
+    const t0 = performance.now();
+    const paso = (t) => {
+      const f = quieto ? 1 : Math.min(1, (t - t0) / duracion);
+      setV(Math.round(valor * (1 - Math.pow(1 - f, 3))));
+      if (f < 1) cuadro = requestAnimationFrame(paso);
+    };
+    cuadro = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(cuadro);
+  }, [valor, duracion]);
+  return <>{v.toLocaleString("es-PE")}</>;
 }
 
 export function Esqueleto({ alto = 18, ancho = "100%", estilo }) {

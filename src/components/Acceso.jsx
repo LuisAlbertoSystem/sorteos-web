@@ -1,17 +1,19 @@
-import { MiniCumulo } from "./Cumulo";
+import Armadillo from "./Armadillo";
 
-/** Marco de las pantallas de acceso: a la izquierda, un cúmulo que respira; a la derecha, el formulario. */
+/** Marco de las pantallas de acceso: a la izquierda la tómbola con el armadillo; a la derecha, el formulario. */
 function Acceso({ titulo, texto, children }) {
   return (
     <main className="acceso">
       <aside className="acceso-lado" aria-hidden="true">
-        <MiniCumulo semilla={42} total={900} vendidos={300} reservados={60} puntos={900} />
-        <span className="etq">Lecherazos</span>
-        <h2 style={{ fontSize: 34, maxWidth: 420 }}>{titulo}</h2>
-        <p style={{ maxWidth: 380 }}>{texto}</p>
+        <div className="tombola-escena">
+          <div className="tombola" />
+          <div className="tombola-centro"><Armadillo size={110} /></div>
+        </div>
+        <h2>{titulo}</h2>
+        <p style={{ maxWidth: 400, fontSize: 16 }}>{texto}</p>
       </aside>
       <div className="acceso-form">
-        <div className="entrar">{children}</div>
+        <div className="entrar"><div className="panel">{children}</div></div>
       </div>
     </main>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Dices, Minus, Plus, Share2, ShieldCheck, Trophy, X, List, Orbit, Radio } from "lucide-react";
+import { ArrowLeft, Dices, Minus, Plus, Share2, ShieldCheck, Trophy, X, Grid3x3, Sparkles, Clock } from "lucide-react";
 import api, { archivoUrl } from "../api/axios";
 import Cumulo from "../components/Cumulo";
 import HojaPago from "../components/HojaPago";
@@ -41,7 +41,8 @@ function SorteoDetalle() {
   const [resaltar, setResaltar] = useState(null);
   const [comprando, setComprando] = useState(false);
   const [compra, setCompra] = useState(null);
-  const [lista, setLista] = useState(false);
+  // null = la vista automática: cuadrícula hasta 1000 números, galaxia para sorteos enormes
+  const [vista, setVista] = useState(null);
 
   const cargarSorteo = useCallback(() =>
     api.get(`/sorteos/${id}`).then((r) => setSorteo(r.data)).catch((e) => setError(mensajeError(e, "No encontramos este sorteo"))), [id]);
@@ -160,6 +161,7 @@ function SorteoDetalle() {
   const aReservar = seleccion.size || cantidad;
   const conteo = { D: 0, R: 0, V: 0 };
   for (const c of mapa.estados) conteo[c]++;
+  const cuadricula = vista ? vista === "cuadricula" : t <= 1000;
   const msRonda = sorteo.rondaFaroFecha ? new Date(sorteo.rondaFaroFecha).getTime() - ahora : null;
 
   return (
@@ -170,29 +172,34 @@ function SorteoDetalle() {
       </div>
 
       <div className="dos">
-        <section className="panel hud panel-p">
-          <div className="fila-sep" style={{ marginBottom: 10 }}>
-            <span className="etq">{activo ? "Toca una estrella libre" : "Tablero"}</span>
-            {t <= 2000 && (
-              <button className="btn btn-chico btn-fantasma" onClick={() => setLista((v) => !v)}>
-                {lista ? <><Orbit size={14} /> Cúmulo</> : <><List size={14} /> Lista</>}
-              </button>
+        <section className="panel panel-p">
+          <div className="fila-sep" style={{ marginBottom: 14 }}>
+            <div>
+              <h2 style={{ fontSize: 20 }}>Tablero de números</h2>
+              <span className="tenue" style={{ fontSize: 13 }}>{activo ? "Toca un número libre para elegirlo" : "Así quedó el tablero"}</span>
+            </div>
+            {t <= 3000 && (
+              <div className="vistas" role="group" aria-label="Cómo ver el tablero">
+                <button className={cuadricula ? "on" : ""} onClick={() => setVista("cuadricula")} aria-pressed={cuadricula}><Grid3x3 size={14} /> Números</button>
+                <button className={!cuadricula ? "on" : ""} onClick={() => setVista("galaxia")} aria-pressed={!cuadricula}><Sparkles size={14} /> Galaxia</button>
+              </div>
             )}
           </div>
 
-          {lista ? (
-            <div className="tabla-numeros" style={{ maxHeight: 560, overflow: "auto" }}>
+          {cuadricula ? (
+            <div className="tabla-numeros">
               {Array.from({ length: t }, (_, n) => {
                 const e = mapa.estados[n];
                 const libre = e === "D" && !propios.has(n);
+                const gana = sorteo.estado === "FINALIZADO" && sorteo.numeroGanador === n;
                 return (
                   <button
                     key={n}
-                    className={`${e} ${seleccion.has(n) ? "sel" : ""}`}
+                    className={`${e} ${propios.has(n) ? "propio" : ""} ${seleccion.has(n) ? "sel" : ""} ${gana ? "gana" : ""}`}
                     disabled={!activo || !libre}
                     onClick={() => alternar(n)}
                     aria-pressed={seleccion.has(n)}
-                    aria-label={`Número ${n}, ${propios.has(n) ? "tuyo" : e === "D" ? "libre" : e === "R" ? "reservado" : "vendido"}`}
+                    aria-label={`Número ${n}, ${gana ? "ganador" : propios.has(n) ? "tuyo" : e === "D" ? "libre" : e === "R" ? "reservado" : "vendido"}`}
                   >
                     {numeroTxt(n, t)}
                   </button>
@@ -214,25 +221,26 @@ function SorteoDetalle() {
           )}
 
           <div className="leyenda" style={{ marginTop: 12 }}>
-            <span><i style={{ background: "rgba(236,235,228,.35)" }} />Libre {conteo.D}</span>
-            <span><i style={{ background: "var(--ambar)" }} />Reservado {conteo.R}</span>
-            <span><i style={{ background: "var(--senal)" }} />Vendido {conteo.V}</span>
-            {propios.size > 0 && <span><i style={{ background: "#fff", boxShadow: "0 0 0 2px #b9a2ff" }} />Tuyos {propios.size}</span>}
+            <span><i style={{ background: "rgba(255,255,255,.12)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.25)" }} />Libres {conteo.D}</span>
+            <span><i style={{ background: "var(--amber)" }} />Apartados {conteo.R}</span>
+            <span><i style={{ background: "var(--grad)" }} />Vendidos {conteo.V}</span>
+            {seleccion.size > 0 && <span><i style={{ background: "var(--cyan)" }} />Elegidos {seleccion.size}</span>}
+            {propios.size > 0 && <span><i style={{ background: "#fff", boxShadow: "0 0 0 2px var(--violet)" }} />Tuyos {propios.size}</span>}
           </div>
         </section>
 
         <section className="pila-g">
           <div className="panel panel-p pila-g">
-            {imagen && <div style={{ aspectRatio: "16/9", borderRadius: 10, background: `center/cover url("${imagen}")` }} role="img" aria-label={sorteo.titulo} />}
+            {imagen && <div style={{ aspectRatio: "16/9", borderRadius: 16, background: `center/cover url("${imagen}")` }} role="img" aria-label={sorteo.titulo} />}
             <div className="pila" style={{ gap: 10 }}>
               <Estado estado={sorteo.estado} texto={activo ? "En vivo" : undefined} />
               <h1 style={{ fontSize: "clamp(26px,3vw,38px)" }}>{sorteo.titulo}</h1>
-              {sorteo.premio && <p style={{ fontSize: 16, color: "var(--hueso)" }}><Trophy size={15} style={{ verticalAlign: -2, marginRight: 6 }} />{sorteo.premio}</p>}
+              {sorteo.premio && <p style={{ fontSize: 16, color: "var(--ink)" }}><Trophy size={15} color="var(--amber)" style={{ verticalAlign: -2, marginRight: 6 }} />{sorteo.premio}</p>}
               {sorteo.descripcion && <p>{sorteo.descripcion}</p>}
             </div>
 
             <div className="pila" style={{ gap: 4 }}>
-              <div className="precio"><span className="cifra" style={{ fontSize: 32 }}>{monto(sorteo.precioPorNumero)}</span><span className="tenue">c/u</span></div>
+              <div className="precio"><span className="cifra" style={{ fontSize: 32 }}>{monto(sorteo.precioPorNumero)}</span><span className="tenue">por número</span></div>
               {sorteo.fechaSorteo && <span className="tenue" style={{ fontSize: 13 }}>Sorteo anunciado para el {fechaLarga(sorteo.fechaSorteo)}</span>}
             </div>
             <Medidor vendidos={conteo.V} reservados={conteo.R} total={t} />
@@ -248,14 +256,14 @@ function SorteoDetalle() {
           )}
 
           {activo && (
-            <div className="panel hud panel-p pila-g">
+            <div className="panel panel-p pila-g">
               {permitidos === 0 ? (
                 <Aviso>Ya tienes {maximo} números en este sorteo, el máximo por persona. ¡Suerte!</Aviso>
               ) : (
                 <>
                   {seleccion.size > 0 ? (
                     <div className="pila" style={{ gap: 10 }}>
-                      <span className="etq">Elegidos</span>
+                      <span className="etq">Tus elegidos</span>
                       <div className="fila" style={{ flexWrap: "wrap", gap: 6 }}>
                         {[...seleccion].sort((a, b) => a - b).map((n) => (
                           <span key={n} className="num-chip">
@@ -267,7 +275,7 @@ function SorteoDetalle() {
                     </div>
                   ) : (
                     <div className="fila-sep">
-                      <span className="fila" style={{ gap: 8 }}><Dices size={18} className="tenue" /> Al azar</span>
+                      <span className="fila" style={{ gap: 8 }}><Dices size={18} color="var(--pink)" /> ¿Cuántos al azar?</span>
                       <div className="fila" style={{ gap: 4 }} role="group" aria-label="Cantidad de números">
                         <button className="btn btn-icono" onClick={() => setCantidad((c) => Math.max(1, c - 1))} disabled={cantidad <= 1} aria-label="Uno menos"><Minus size={16} /></button>
                         <span className="cifra" style={{ fontSize: 24, minWidth: 44, textAlign: "center" }} aria-live="polite">{cantidad}</span>
@@ -309,22 +317,22 @@ function SorteoDetalle() {
           )}
 
           {sorteo.estado === "CERRADO" && (
-            <div className="panel hud panel-p pila-g" style={{ textAlign: "center", alignItems: "center" }}>
-              <Radio size={28} color="var(--ambar)" />
+            <div className="panel panel-p pila-g" style={{ textAlign: "center", alignItems: "center" }}>
+              <Clock size={28} color="var(--amber)" />
               <div>
-                <div className="etq">Esperando la señal del faro · ronda {sorteo.rondaFaro}</div>
+                <div className="etq">Ventas cerradas · el ganador sale en</div>
                 <div className="cifra" style={{ fontSize: 48, margin: "10px 0" }}>{msRonda != null && msRonda > 0 ? restante(msRonda) : "Sorteando…"}</div>
-                <p style={{ fontSize: 14 }}>Las ventas cerraron y la lista de participantes quedó sellada. El ganador lo decide una señal aleatoria pública que nadie conoce de antemano.</p>
+                <p style={{ fontSize: 14 }}>Las ventas cerraron y la lista de participantes quedó sellada. El ganador lo decide un número aleatorio público que nadie conoce de antemano, ni siquiera nosotros.</p>
               </div>
-              <Link to={`/sorteos/${id}/verificar`} className="btn"><ShieldCheck size={16} /> Ver el sello de participantes</Link>
+              <Link to={`/sorteos/${id}/verificar`} className="btn"><ShieldCheck size={16} /> Ver la lista sellada</Link>
             </div>
           )}
 
           {sorteo.estado === "FINALIZADO" && (
-            <div className="panel hud panel-p pila-g" style={{ textAlign: "center", alignItems: "center" }}>
+            <div className="panel panel-p pila-g" style={{ textAlign: "center", alignItems: "center" }}>
               <span className="etq">Número ganador</span>
               <div className="ganador-grande iris-txt">{numeroTxt(sorteo.numeroGanador ?? 0, t)}</div>
-              <p style={{ fontSize: 16, color: "var(--hueso)" }}>{sorteo.ganadorNombre}</p>
+              <p style={{ fontSize: 16, color: "var(--ink)" }}>{sorteo.ganadorNombre}</p>
               {propios.has(sorteo.numeroGanador) && <Aviso tipo="ok">¡Es tu número! Te escribiremos para entregarte el premio.</Aviso>}
               {sorteo.metodo === "VERIFICABLE" ? (
                 <Link to={`/sorteos/${id}/verificar`} className="btn btn-senal"><ShieldCheck size={16} /> Verificar el resultado</Link>

@@ -10,7 +10,7 @@ import { useSondeo } from "../../lib/hooks";
 function Pulso() {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
-  const cargar = () => api.get("/admin/estadisticas").then((r) => { setD(r.data); setError(""); }).catch(() => setError("No pudimos cargar el pulso"));
+  const cargar = () => api.get("/admin/estadisticas").then((r) => { setD(r.data); setError(""); }).catch(() => setError("No pudimos cargar el resumen"));
   useEffect(() => { cargar(); }, []);
   useSondeo(cargar, 30000);
 
@@ -18,14 +18,14 @@ function Pulso() {
   const maxDia = Math.max(1, ...dias.map((x) => x.reservas));
 
   return (
-    <AdminLayout etq="En vivo" titulo="Pulso">
+    <AdminLayout etq="En vivo" titulo="Resumen">
       {error && <Aviso tipo="error">{error}</Aviso>}
       {!d && !error && <Esqueleto alto={240} />}
       {d && (
         <div className="pila-g">
           {d.pagosPorConfirmar > 0 && (
             <Link to="/admin/pagos" className="aviso aviso-ambar" style={{ textDecoration: "none" }}>
-              <strong style={{ color: "var(--hueso)" }}>{d.pagosPorConfirmar} pagos esperan tu confirmación.</strong> Ábrelos en la bandeja →
+              <strong style={{ color: "var(--ink)" }}>{d.pagosPorConfirmar} pagos esperan tu confirmación.</strong> Ábrelos en la bandeja →
             </Link>
           )}
           <div className="metricas">

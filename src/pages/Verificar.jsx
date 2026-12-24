@@ -106,7 +106,7 @@ function Verificar() {
       </div>
 
       {todoOk && (
-        <div className="panel hud panel-p fila" style={{ gap: 20, marginBottom: 18, flexWrap: "wrap" }}>
+        <div className="panel panel-p fila" style={{ gap: 20, marginBottom: 18, flexWrap: "wrap" }}>
           <div className="ganador-grande iris-txt" style={{ fontSize: 88 }}>{numeroTxt(v.numeroGanador, t)}</div>
           <p style={{ flex: 1, minWidth: 220 }}>
             <ShieldCheck size={16} color="var(--senal)" style={{ verticalAlign: -3, marginRight: 6 }} />

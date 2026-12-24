@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, Ticket, ArrowRight } from "lucide-react";
+import { ShieldCheck, ArrowRight } from "lucide-react";
 import api from "../api/axios";
 import HojaPago from "../components/HojaPago";
+import Armadillo from "../components/Armadillo";
 import { Aviso, Estado, Esqueleto, Anillo } from "../components/ui";
 import { monto, numeroTxt, restante, plural, fecha } from "../lib/format";
 import { useAhora } from "../lib/hooks";
@@ -10,8 +11,9 @@ import { useAhora } from "../lib/hooks";
 /** Un boleto: número grande a la izquierda y su estado en palabras simples a la derecha. */
 function Boleto({ b, total, ganador }) {
   const revision = b.estado === "RESERVADO" && b.codigoPago;
+  const franja = ganador ? "var(--amber)" : b.estado === "VENDIDO" ? "var(--green)" : revision ? "var(--violet)" : "var(--amber)";
   return (
-    <div className={`boleto ${ganador ? "ganador" : ""}`}>
+    <div className={`boleto ${ganador ? "ganador" : ""}`} style={{ "--c": franja }}>
       <div className={`boleto-num ${ganador || b.estado === "VENDIDO" ? "iris-txt" : ""}`}>{numeroTxt(b.numero, total)}</div>
       <div className="boleto-cuerpo">
         <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -64,7 +66,7 @@ function MisNumeros() {
   return (
     <main className="marco pagina">
       <div className="cabeza">
-        <div><span className="etq">Tus estrellas</span><h1 style={{ fontSize: "clamp(28px,3.4vw,40px)" }}>Mis números</h1></div>
+        <div><span className="etq">Tu suerte</span><h1 style={{ fontSize: "clamp(28px,3.4vw,40px)" }}>Mis números</h1></div>
         <Link to="/" className="btn">Ver sorteos <ArrowRight size={16} /></Link>
       </div>
 
@@ -73,8 +75,8 @@ function MisNumeros() {
 
       {boletos?.length === 0 && (
         <div className="panel vacio">
-          <Ticket size={30} />
-          <p>Todavía no tienes números. Elige un sorteo y toca tus estrellas.</p>
+          <Armadillo size={90} />
+          <p>Todavía no tienes números. Elige un sorteo y toca los números que quieras.</p>
           <Link to="/" className="btn btn-senal">Ver sorteos</Link>
         </div>
       )}
@@ -101,7 +103,7 @@ function MisNumeros() {
                 <div className="aviso aviso-ambar" style={{ alignItems: "center", flexWrap: "wrap" }}>
                   {quedaMs != null && <Anillo restanteMs={quedaMs} totalMs={(config.minutosReserva || 60) * 60000} texto={restante(quedaMs)} />}
                   <div style={{ flex: 1, minWidth: 180 }}>
-                    <strong style={{ color: "var(--hueso)" }}>{plural(porPagar.length, "número apartado", "números apartados")}</strong>
+                    <strong style={{ color: "var(--ink)" }}>{plural(porPagar.length, "número apartado", "números apartados")}</strong>
                     <div style={{ fontSize: 13 }}>Si no pagas a tiempo, vuelven a quedar libres.</div>
                   </div>
                   <button className="btn btn-senal" onClick={() => setPagando({ sorteoId, boletos: porPagar, expiraEn: vence, precio, total, titulo: lista[0]?.sorteoTitulo })}>

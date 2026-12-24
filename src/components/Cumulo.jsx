@@ -15,11 +15,11 @@ import { useMenosMovimiento } from "../lib/hooks";
 
 const AUREO = Math.PI * (3 - Math.sqrt(5));
 const COLOR = {
-  D: "rgba(236,235,228,0.24)",
-  R: "#ffb547",
-  V: "#c6ff4a",
+  D: "rgba(245,243,255,0.22)",
+  R: "#ffb020",
+  V: "#ff4d9d",
 };
-const IRIS = ["#c6ff4a", "#7fe7ff", "#b9a2ff", "#ff8fd6", "#ffd27a", "#c6ff4a"];
+const IRIS = ["#ff4d9d", "#8b5cf6", "#22d3ee", "#ffb020", "#ff4d9d"];
 const NOMBRE = { D: "libre", R: "reservado", V: "vendido" };
 
 function useTamano(ref) {
@@ -151,7 +151,7 @@ function Cumulo({
       const y = g.ys[i];
       if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
       if (halo && e === "V") {
-        ctx.fillStyle = "rgba(198,255,74,0.10)";
+        ctx.fillStyle = "rgba(255,77,157,0.14)";
         ctx.beginPath();
         ctx.arc(x, y, p * 2.2, 0, Math.PI * 2);
         ctx.fill();
@@ -179,11 +179,11 @@ function Cumulo({
     if (conEtiqueta) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `500 ${Math.round(p * 0.82)}px "Geist Mono Variable", ui-monospace, monospace`;
+      ctx.font = `500 ${Math.round(p * 0.82)}px "Sora Variable", system-ui, sans-serif`;
       for (let i = 0; i < total; i++) {
         const e = estados[i] || "D";
-        ctx.fillStyle = e === "D" ? "rgba(236,235,228,0.75)" : "#0b0f00";
-        if (mios.has(i)) ctx.fillStyle = "#0b0f00";
+        ctx.fillStyle = e === "D" ? "rgba(245,243,255,0.8)" : e === "V" ? "#ffffff" : "#2a1600";
+        if (mios.has(i)) ctx.fillStyle = "#1b1040";
         ctx.fillText(numeroTxt(i, total), g.xs[i], g.ys[i] + 0.5);
       }
     }
@@ -205,27 +205,27 @@ function Cumulo({
       elegidos.forEach((i) => {
         if (i >= total) return;
         const pulso = menos ? 0 : Math.sin(s * 4 + i) * 1.2;
-        ctx.fillStyle = "#ecebe4";
+        ctx.fillStyle = "#22d3ee";
         ctx.beginPath();
         ctx.arc(g.xs[i], g.ys[i], p, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "#ecebe4";
+        ctx.strokeStyle = "#22d3ee";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(g.xs[i], g.ys[i], p + 5 + pulso, 0, Math.PI * 2);
         ctx.stroke();
         if (g.punto >= 9) {
-          ctx.fillStyle = "#07080a";
+          ctx.fillStyle = "#04212a";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.font = `600 ${Math.round(g.punto * 0.82)}px "Geist Mono Variable", ui-monospace, monospace`;
+          ctx.font = `600 ${Math.round(g.punto * 0.82)}px "Sora Variable", system-ui, sans-serif`;
           ctx.fillText(numeroTxt(i, total), g.xs[i], g.ys[i] + 0.5);
         }
       });
 
       if (resaltar != null && resaltar < total) {
         const r = p + 10 + (menos ? 0 : (s * 18) % 16);
-        ctx.strokeStyle = `rgba(236,235,228,${menos ? 0.8 : Math.max(0, 1 - ((s * 18) % 16) / 16)})`;
+        ctx.strokeStyle = `rgba(245,243,255,${menos ? 0.8 : Math.max(0, 1 - ((s * 18) % 16) / 16)})`;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(g.xs[resaltar], g.ys[resaltar], r, 0, Math.PI * 2);
@@ -251,7 +251,7 @@ function Cumulo({
       }
 
       if (puntero && puntero.i >= 0) {
-        ctx.strokeStyle = elegible && (estados[puntero.i] || "D") === "D" ? "#c6ff4a" : "rgba(236,235,228,0.6)";
+        ctx.strokeStyle = elegible && (estados[puntero.i] || "D") === "D" ? "#22d3ee" : "rgba(245,243,255,0.6)";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(g.xs[puntero.i], g.ys[puntero.i], p + 7, 0, Math.PI * 2);
@@ -361,7 +361,7 @@ export function MiniCumulo({ semilla = 1, total = 100, vendidos = 0, reservados 
       const x = w / 2 + r * Math.cos(a);
       const y = h / 2 + r * Math.sin(a);
       const z = azar();
-      ctx.fillStyle = z < pV ? COLOR.V : z < pV + pR ? COLOR.R : "rgba(236,235,228,0.2)";
+      ctx.fillStyle = z < pV ? COLOR.V : z < pV + pR ? COLOR.R : "rgba(245,243,255,0.2)";
       ctx.beginPath();
       ctx.arc(x, y, p, 0, Math.PI * 2);
       ctx.fill();
