@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Dices, Minus, Plus, Share2, ShieldCheck, Trophy, X, Grid3x3, Sparkles, Clock } from "lucide-react";
+import { ArrowLeft, Dices, Minus, Plus, Share2, ShieldCheck, Trophy, X, Grid3x3, Sparkles, Clock, CloudRain, Tv } from "lucide-react";
 import api, { archivoUrl } from "../api/axios";
 import Cumulo from "../components/Cumulo";
 import HojaPago from "../components/HojaPago";
@@ -8,6 +8,7 @@ import { Estado, Medidor, Aviso, Esqueleto } from "../components/ui";
 import { useNotita } from "../lib/notita";
 import { monto, mensajeError, numeroTxt, restante, fechaLarga, plural, soloDigitos } from "../lib/format";
 import { useAhora, useSesion, useSondeo } from "../lib/hooks";
+import { ordinal, porcentaje, probabilidad } from "../lib/lluvia";
 
 const clave = (id) => `seleccion-${id}`;
 
@@ -163,6 +164,12 @@ function SorteoDetalle() {
   for (const c of mapa.estados) conteo[c]++;
   const cuadricula = vista ? vista === "cuadricula" : t <= 1000;
   const msRonda = sorteo.rondaFaroFecha ? new Date(sorteo.rondaFaroFecha).getTime() - ahora : null;
+  const lluvia = sorteo.modalidad === "LLUVIA";
+  const resultados = sorteo.resultados || [];
+  const premiados = new Set(resultados.filter((r) => r.premio).map((r) => r.numero));
+  const esGanador = (n) => sorteo.estado === "FINALIZADO" && (lluvia ? premiados.has(n) : sorteo.numeroGanador === n);
+  const misVendidos = misBoletos.filter((b) => b.estado === "VENDIDO").length;
+  const chance = misVendidos ? probabilidad(misVendidos, Math.max(conteo.V, misVendidos), sorteo.cantidadGanadores || 1) : 0;
 
   return (
     <main className="marco pagina">
@@ -191,7 +198,7 @@ function SorteoDetalle() {
               {Array.from({ length: t }, (_, n) => {
                 const e = mapa.estados[n];
                 const libre = e === "D" && !propios.has(n);
-                const gana = sorteo.estado === "FINALIZADO" && sorteo.numeroGanador === n;
+                const gana = esGanador(n);
                 return (
                   <button
                     key={n}
@@ -233,10 +240,19 @@ function SorteoDetalle() {
           <div className="panel panel-p pila-g">
             {imagen && <div style={{ aspectRatio: "16/9", borderRadius: 16, background: `center/cover url("${imagen}")` }} role="img" aria-label={sorteo.titulo} />}
             <div className="pila" style={{ gap: 10 }}>
-              <Estado estado={sorteo.estado} texto={activo ? "En vivo" : undefined} />
+              <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}>
+                <Estado estado={sorteo.estado} texto={activo ? "En vivo" : undefined} />
+                {lluvia && <span className="lluvia-etq"><CloudRain size={13} /> Lluvia de nombres</span>}
+              </div>
               <h1 style={{ fontSize: "clamp(26px,3vw,38px)" }}>{sorteo.titulo}</h1>
               {sorteo.premio && <p style={{ fontSize: 16, color: "var(--ink)" }}><Trophy size={15} color="var(--amber)" style={{ verticalAlign: -2, marginRight: 6 }} />{sorteo.premio}</p>}
               {sorteo.descripcion && <p>{sorteo.descripcion}</p>}
+              {lluvia && (
+                <p style={{ fontSize: 14 }}>
+                  {plural(sorteo.cantidadGanadores, "premio", "premios")}{sorteo.suplentes > 0 && ` y ${plural(sorteo.suplentes, "suplente", "suplentes")}`} del mismo sorteo verificable.
+                  Al cerrar, los nombres caen en una sala en vivo y se revelan del último premio al primero.
+                </p>
+              )}
             </div>
 
             <div className="pila" style={{ gap: 4 }}>
@@ -311,6 +327,11 @@ function SorteoDetalle() {
                     Te los apartamos {config.minutosReserva || 60} min mientras pagas con Yape o Plin · Hasta {maximo} por persona
                     {propios.size > 0 && ` (ya tienes ${propios.size})`}
                   </p>
+                  {misVendidos > 0 && (
+                    <p className="tenue" style={{ fontSize: 12, textAlign: "center", marginTop: -8 }}>
+                      Con lo vendido ahora, tu probabilidad de ganar {lluvia && sorteo.cantidadGanadores > 1 ? "al menos un premio" : "el premio"} es <span className="mono suave">{porcentaje(chance)}</span>
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -320,15 +341,40 @@ function SorteoDetalle() {
             <div className="panel panel-p pila-g" style={{ textAlign: "center", alignItems: "center" }}>
               <Clock size={28} color="var(--amber)" />
               <div>
-                <div className="etq">Ventas cerradas · el ganador sale en</div>
+                <div className="etq">Ventas cerradas · {lluvia ? "los ganadores salen" : "el ganador sale"} en</div>
                 <div className="cifra" style={{ fontSize: 48, margin: "10px 0" }}>{msRonda != null && msRonda > 0 ? restante(msRonda) : "Sorteando…"}</div>
                 <p style={{ fontSize: 14 }}>Las ventas cerraron y la lista de participantes quedó sellada. El ganador lo decide un número aleatorio público que nadie conoce de antemano, ni siquiera nosotros.</p>
               </div>
-              <Link to={`/sorteos/${id}/verificar`} className="btn"><ShieldCheck size={16} /> Ver la lista sellada</Link>
+              <div className="fila" style={{ gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                <Link to={`/sorteos/${id}/en-vivo`} className="btn btn-senal"><Tv size={16} /> Míralo en vivo</Link>
+                <Link to={`/sorteos/${id}/verificar`} className="btn"><ShieldCheck size={16} /> Ver la lista sellada</Link>
+              </div>
             </div>
           )}
 
-          {sorteo.estado === "FINALIZADO" && (
+          {sorteo.estado === "FINALIZADO" && lluvia && (
+            <div className="panel panel-p pila-g">
+              <div className="fila-sep">
+                <span className="etq">Ganadores</span>
+                <Link to={`/sorteos/${id}/en-vivo`} className="btn btn-chico"><Tv size={14} /> Ver la función</Link>
+              </div>
+              <ol className="lista-premios">
+                {resultados.map((r) => (
+                  <li key={r.posicion}>
+                    <span className="tenue">{r.premio ? `${ordinal(r.posicion)} premio` : `Suplente ${r.posicion - sorteo.cantidadGanadores}`}</span>
+                    <span className={`fuerte ${propios.has(r.numero) ? "mio" : ""}`}>{r.nombre} <span className="mono tenue">· {numeroTxt(r.numero, t)}</span></span>
+                  </li>
+                ))}
+              </ol>
+              {resultados.some((r) => r.premio && propios.has(r.numero)) && <Aviso tipo="ok">¡Uno de tus números ganó! Te escribiremos para entregarte el premio.</Aviso>}
+              {!resultados.some((r) => r.premio && propios.has(r.numero)) && resultados.some((r) => propios.has(r.numero)) && (
+                <Aviso>Quedaste de suplente: si algún premio no se entrega, pasa a ti.</Aviso>
+              )}
+              <Link to={`/sorteos/${id}/verificar`} className="btn btn-senal" style={{ alignSelf: "center" }}><ShieldCheck size={16} /> Verificar el resultado</Link>
+            </div>
+          )}
+
+          {sorteo.estado === "FINALIZADO" && !lluvia && (
             <div className="panel panel-p pila-g" style={{ textAlign: "center", alignItems: "center" }}>
               <span className="etq">Número ganador</span>
               <div className="ganador-grande iris-txt">{numeroTxt(sorteo.numeroGanador ?? 0, t)}</div>

@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Inicio from "./pages/Inicio";
 import SorteoDetalle from "./pages/SorteoDetalle";
 import Verificar from "./pages/Verificar";
+import Sala from "./pages/Sala";
 import MisNumeros from "./pages/MisNumeros";
 import Entrar from "./pages/Entrar";
 import Registro from "./pages/Registro";
@@ -34,6 +35,7 @@ function App() {
         <Route path="/sorteos" element={<Navigate to="/" replace />} />
         <Route path="/sorteos/:id" element={<SorteoDetalle />} />
         <Route path="/sorteos/:id/verificar" element={<Verificar />} />
+        <Route path="/sorteos/:id/en-vivo" element={<Sala />} />
         <Route path="/mis-numeros" element={conSesion(<MisNumeros />)} />
         <Route path="/mis-boletos" element={<Navigate to="/mis-numeros" replace />} />
         <Route path="/entrar" element={<Entrar />} />

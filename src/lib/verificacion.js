@@ -1,5 +1,6 @@
 /**
- * Sorteo verificable «lecherazos-v1», recalculado en el navegador.
+ * Sorteo verificable «lecherazos-v1» (un ganador) y «lecherazos-v2» (varias posiciones, para la
+ * Lluvia de nombres), recalculados en el navegador.
  *
  * La idea, en simple: al cerrar las ventas se congela la lista de números vendidos y se anuncia
  * una ronda futura del faro público drand. Nadie (ni nosotros) sabe qué valor va a salir en esa
@@ -82,6 +83,49 @@ export async function derivarGanador({ sorteoId, numeros, aleatoriedad, rondaFar
     }
   }
   throw new Error("No se pudo derivar el ganador");
+}
+
+// ---------------------------------------------------------------- lecherazos-v2
+
+export function textoParticipantesV2(sorteoId, numeros) {
+  return `lecherazos-v2|participantes|${sorteoId}\n${numeros.join("\n")}`;
+}
+
+/** Texto de la lista según el algoritmo del sorteo. */
+export function textoSegun(algoritmo, sorteoId, numeros) {
+  return algoritmo === "lecherazos-v2" ? textoParticipantesV2(sorteoId, numeros) : textoParticipantes(sorteoId, numeros);
+}
+
+/**
+ * «Lluvia de nombres»: saca `posiciones` números distintos, en orden, con la misma señal.
+ * En cada paso k se elige entre los que QUEDAN (con el mismo rechazo de módulo) y el elegido sale
+ * de la lista antes del paso siguiente. Las primeras posiciones son premios; las demás, suplentes.
+ */
+export async function derivarPosiciones({ sorteoId, numeros, aleatoriedad, rondaFaro, posiciones }) {
+  if (!numeros.length) throw new Error("No hay participantes");
+  if (posiciones < 1 || posiciones > numeros.length) throw new Error("Posiciones fuera de rango");
+  const hashParticipantes = await sha256Hex(textoParticipantesV2(sorteoId, numeros));
+  const clave = await crypto.subtle.importKey("raw", hexABytes(aleatoriedad), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const dos256 = 1n << 256n;
+  const restantes = [...numeros];
+  const salida = [];
+  for (let k = 1; k <= posiciones; k++) {
+    const n = BigInt(restantes.length);
+    const limite = dos256 - (dos256 % n);
+    let elegida = null;
+    for (let intento = 0; intento < 1000 && !elegida; intento++) {
+      const mensaje = `lecherazos-v2|${sorteoId}|${hashParticipantes}|${rondaFaro}|${k}|${intento}`;
+      const x = BigInt("0x" + bytesAHex(await crypto.subtle.sign("HMAC", clave, codificador.encode(mensaje))));
+      if (x < limite) {
+        const indice = Number(x % n);
+        elegida = { posicion: k, indice, numero: restantes[indice], intentos: intento + 1 };
+      }
+    }
+    if (!elegida) throw new Error("No se pudo derivar la posición " + k);
+    restantes.splice(elegida.indice, 1);
+    salida.push(elegida);
+  }
+  return { hashParticipantes, posiciones: salida };
 }
 
 /** Pide una ronda directamente al faro, sin pasar por nuestro servidor. */

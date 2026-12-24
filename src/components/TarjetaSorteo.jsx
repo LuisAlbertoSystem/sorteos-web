@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Trophy, ShieldCheck } from "lucide-react";
+import { Trophy, ShieldCheck, CloudRain } from "lucide-react";
 import { archivoUrl } from "../api/axios";
 import Armadillo from "./Armadillo";
 import { Estado, Medidor } from "./ui";
@@ -27,13 +27,16 @@ function TarjetaSorteo({ sorteo: s }) {
         <div>
           <h3>{s.titulo}</h3>
           {s.premio && <p style={{ fontSize: 14, marginTop: 4 }}>{s.premio}</p>}
+          {s.modalidad === "LLUVIA" && (
+            <span className="lluvia-etq" style={{ marginTop: 8 }}><CloudRain size={13} /> Lluvia de nombres · {s.cantidadGanadores} {s.cantidadGanadores === 1 ? "premio" : "premios"}</span>
+          )}
         </div>
         {finalizado ? (
           <div className="fila-sep" style={{ marginTop: "auto" }}>
             <span className="fila" style={{ gap: 8 }}>
               <Trophy size={16} color="var(--amber)" />
               <span className="cifra iris-txt" style={{ fontSize: 22 }}>{numeroTxt(s.numeroGanador ?? 0, s.totalNumeros)}</span>
-              <span className="suave" style={{ fontSize: 13 }}>{s.ganadorNombre}</span>
+              <span className="suave" style={{ fontSize: 13 }}>{s.ganadorNombre}{s.modalidad === "LLUVIA" && s.cantidadGanadores > 1 ? " · 1.er premio" : ""}</span>
             </span>
             {s.metodo === "VERIFICABLE" && <span className="fila tenue" style={{ gap: 5, fontSize: 12 }}><ShieldCheck size={14} /> Verificable</span>}
           </div>

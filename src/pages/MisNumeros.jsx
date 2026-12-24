@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, ArrowRight } from "lucide-react";
+import { ShieldCheck, ArrowRight, Tv } from "lucide-react";
 import api from "../api/axios";
 import HojaPago from "../components/HojaPago";
 import Armadillo from "../components/Armadillo";
 import { Aviso, Estado, Esqueleto, Anillo } from "../components/ui";
 import { monto, numeroTxt, restante, plural, fecha } from "../lib/format";
 import { useAhora } from "../lib/hooks";
+import { ordinal } from "../lib/lluvia";
 
 /** Un boleto: número grande a la izquierda y su estado en palabras simples a la derecha. */
-function Boleto({ b, total, ganador }) {
+function Boleto({ b, total, ganador, suplente, puesto }) {
   const revision = b.estado === "RESERVADO" && b.codigoPago;
   const franja = ganador ? "var(--amber)" : b.estado === "VENDIDO" ? "var(--green)" : revision ? "var(--violet)" : "var(--amber)";
   return (
@@ -17,10 +18,11 @@ function Boleto({ b, total, ganador }) {
       <div className={`boleto-num ${ganador || b.estado === "VENDIDO" ? "iris-txt" : ""}`}>{numeroTxt(b.numero, total)}</div>
       <div className="boleto-cuerpo">
         <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}>
-          <Estado estado={ganador ? "GANADOR" : revision ? "REVISION" : b.estado} texto={ganador ? "¡Ganaste!" : undefined} />
+          <Estado estado={ganador ? "GANADOR" : revision ? "REVISION" : b.estado} texto={ganador ? (puesto ? `¡Ganaste el ${ordinal(puesto)} premio!` : "¡Ganaste!") : undefined} />
+          {suplente && <span className="lluvia-etq">Suplente n.º {suplente}</span>}
         </div>
         <span className="tenue" style={{ fontSize: 13 }}>
-          {ganador ? "Tu número salió. Te escribiremos para entregarte el premio." : revision ? <>Código <span className="mono suave">{b.codigoPago}</span> · lo estamos revisando</> :
+          {ganador ? "Tu número salió. Te escribiremos para entregarte el premio." : suplente ? "Si algún premio no se entrega, pasa a ti. Te avisaremos." : revision ? <>Código <span className="mono suave">{b.codigoPago}</span> · lo estamos revisando</> :
             b.estado === "VENDIDO" ? "Pago confirmado. Ya participa." :
               `Apartado el ${fecha(b.fechaCompra)}`}
         </span>
@@ -113,11 +115,25 @@ function MisNumeros() {
               )}
 
               <div className="rejilla" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>
-                {lista.map((b) => <Boleto key={b.id} b={b} total={total} ganador={s?.estado === "FINALIZADO" && s.numeroGanador === b.numero} />)}
+                {lista.map((b) => {
+                  const lluvia = s?.modalidad === "LLUVIA";
+                  const gano = b.ganador || (!lluvia && s?.estado === "FINALIZADO" && s.numeroGanador === b.numero);
+                  return (
+                    <Boleto key={b.id} b={b} total={total} ganador={gano}
+                      puesto={lluvia && gano ? b.posicion : null}
+                      suplente={b.suplente && b.posicion ? b.posicion - (s?.cantidadGanadores || 0) : null} />
+                  );
+                })}
               </div>
 
               {s?.estado === "FINALIZADO" && s.metodo === "VERIFICABLE" && (
-                <Link to={`/sorteos/${sorteoId}/verificar`} className="btn btn-chico" style={{ alignSelf: "flex-start" }}><ShieldCheck size={14} /> Verificar el resultado</Link>
+                <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <Link to={`/sorteos/${sorteoId}/verificar`} className="btn btn-chico"><ShieldCheck size={14} /> Verificar el resultado</Link>
+                  {s.modalidad === "LLUVIA" && <Link to={`/sorteos/${sorteoId}/en-vivo`} className="btn btn-chico"><Tv size={14} /> Ver la función</Link>}
+                </div>
+              )}
+              {s?.estado === "CERRADO" && (
+                <Link to={`/sorteos/${sorteoId}/en-vivo`} className="btn btn-chico btn-senal" style={{ alignSelf: "flex-start" }}><Tv size={14} /> Míralo en vivo</Link>
               )}
             </section>
           );

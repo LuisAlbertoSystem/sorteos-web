@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Pencil, ImagePlus, Lock, Radio, Ban, Trash2, ShieldCheck, ExternalLink } from "lucide-react";
+import { Plus, Pencil, ImagePlus, Lock, Radio, Ban, Trash2, ShieldCheck, ExternalLink, CloudRain, Tv } from "lucide-react";
 import api, { archivoUrl } from "../../api/axios";
 import AdminLayout from "../../layouts/AdminLayout";
 import { Aviso, Estado, Hoja, Medidor, Esqueleto } from "../../components/ui";
@@ -9,7 +9,7 @@ import { MiniCumulo } from "../../components/Cumulo";
 import { monto, mensajeError, camposError, restante, numeroTxt, fecha } from "../../lib/format";
 import { useAhora, useSondeo } from "../../lib/hooks";
 
-const VACIO = { titulo: "", premio: "", descripcion: "", bases: "", totalNumeros: 100, precioPorNumero: "", maxPorPersona: 10, fechaSorteo: "" };
+const VACIO = { titulo: "", premio: "", descripcion: "", bases: "", totalNumeros: 100, precioPorNumero: "", maxPorPersona: 10, fechaSorteo: "", modalidad: "CLASICO", cantidadGanadores: 3, suplentes: 2 };
 
 function FormSorteo({ inicial, onListo, onCerrar }) {
   const [f, setF] = useState(inicial || VACIO);
@@ -31,6 +31,9 @@ function FormSorteo({ inicial, onListo, onCerrar }) {
       precioPorNumero: Number(f.precioPorNumero),
       maxPorPersona: Number(f.maxPorPersona) || 10,
       fechaSorteo: f.fechaSorteo || null,
+      modalidad: f.modalidad || "CLASICO",
+      cantidadGanadores: f.modalidad === "LLUVIA" ? Number(f.cantidadGanadores) || 1 : 1,
+      suplentes: f.modalidad === "LLUVIA" ? Number(f.suplentes) || 0 : 0,
     };
     try {
       if (editando) await api.put(`/sorteos/${inicial.id}`, cuerpo);
@@ -49,6 +52,35 @@ function FormSorteo({ inicial, onListo, onCerrar }) {
   return (
     <form className="formulario" onSubmit={guardar}>
       <div className="campo"><label htmlFor="t">Título</label><input id="t" name="titulo" className="entrada" value={f.titulo} onChange={cambiar} required autoFocus />{error_("titulo")}</div>
+      <div className="campo">
+        <span className="etq" style={{ marginBottom: 6 }}>¿Cómo se sortea?</span>
+        <div className="vistas" role="radiogroup" aria-label="Modalidad" style={{ alignSelf: "flex-start" }}>
+          <button type="button" role="radio" aria-checked={f.modalidad !== "LLUVIA"} className={f.modalidad !== "LLUVIA" ? "on" : ""} disabled={conVentas} onClick={() => setF({ ...f, modalidad: "CLASICO" })}>Un ganador</button>
+          <button type="button" role="radio" aria-checked={f.modalidad === "LLUVIA"} className={f.modalidad === "LLUVIA" ? "on" : ""} disabled={conVentas} onClick={() => setF({ ...f, modalidad: "LLUVIA" })}><CloudRain size={14} /> Lluvia de nombres</button>
+        </div>
+        <span className="ayuda">
+          {f.modalidad === "LLUVIA"
+            ? "Varios premios y suplentes en un mismo sorteo verificable. Al cerrar, los nombres caen en una sala en vivo y se revelan del último premio al primero."
+            : "El clásico: un número ganador."}
+          {conVentas && " No se puede cambiar: ya hay números apartados o vendidos."}
+        </span>
+      </div>
+      {f.modalidad === "LLUVIA" && (
+        <div className="dos-campos">
+          <div className="campo">
+            <label htmlFor="g">Premios</label>
+            <input id="g" name="cantidadGanadores" type="number" min={1} max={20} className="entrada mono" value={f.cantidadGanadores} onChange={cambiar} disabled={conVentas} />
+            <span className="ayuda">De 1 a 20. Cada uno es una posición del sorteo.</span>
+            {error_("cantidadGanadores")}
+          </div>
+          <div className="campo">
+            <label htmlFor="su">Suplentes</label>
+            <input id="su" name="suplentes" type="number" min={0} max={10} className="entrada mono" value={f.suplentes} onChange={cambiar} disabled={conVentas} />
+            <span className="ayuda">Reciben un premio solo si otro no se entrega.</span>
+            {error_("suplentes")}
+          </div>
+        </div>
+      )}
       <div className="campo"><label htmlFor="p">Premio</label><input id="p" name="premio" className="entrada" placeholder="Ej.: iPhone 16 de 128 GB, nuevo y sellado" value={f.premio || ""} onChange={cambiar} /></div>
       <div className="dos-campos">
         <div className="campo">
@@ -98,7 +130,7 @@ function FilaSorteo({ s, ahora, onAccion, onEditar, onImagen }) {
       <div className="pila" style={{ gap: 10, minWidth: 0 }}>
         <div className="fila-sep">
           <div style={{ minWidth: 0 }}>
-            <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}><h3>{s.titulo}</h3><Estado estado={s.estado} /></div>
+            <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}><h3>{s.titulo}</h3><Estado estado={s.estado} />{s.modalidad === "LLUVIA" && <span className="lluvia-etq"><CloudRain size={13} /> Lluvia · {s.cantidadGanadores}+{s.suplentes}</span>}</div>
             <span className="tenue" style={{ fontSize: 13 }}>{s.totalNumeros} números · {monto(s.precioPorNumero)} · máx. {s.maxPorPersona}/persona{s.fechaSorteo && ` · ${fecha(s.fechaSorteo)}`}</span>
           </div>
           <Link to={`/sorteos/${s.id}`} className="btn btn-chico btn-fantasma" target="_blank"><ExternalLink size={14} /></Link>
@@ -118,11 +150,13 @@ function FilaSorteo({ s, ahora, onAccion, onEditar, onImagen }) {
             <>
               <span className="fila" style={{ gap: 8, fontSize: 13 }}><Radio size={15} color="var(--ambar)" />Ronda {s.rondaFaro} · {msRonda > 0 ? `llega en ${restante(msRonda)}` : "la señal ya llegó, se sortea sola en segundos"}</span>
               <button className="btn btn-chico" disabled={msRonda > 0} onClick={() => onAccion(s, "sortear")}>Sortear ahora</button>
+              <Link to={`/sorteos/${s.id}/en-vivo`} className="btn btn-chico" target="_blank"><Tv size={14} /> Sala en vivo</Link>
             </>
           )}
           {s.estado === "FINALIZADO" && (
             <span className="fila" style={{ gap: 10, fontSize: 14 }}>
-              Ganó <span className="mono iris-txt" style={{ fontSize: 18 }}>{numeroTxt(s.numeroGanador ?? 0, s.totalNumeros)}</span> {s.ganadorNombre}
+              {s.modalidad === "LLUVIA" ? "1.er premio" : "Ganó"} <span className="mono iris-txt" style={{ fontSize: 18 }}>{numeroTxt(s.numeroGanador ?? 0, s.totalNumeros)}</span> {s.ganadorNombre}
+              {s.modalidad === "LLUVIA" && <Link to={`/sorteos/${s.id}/en-vivo`} className="btn btn-chico" target="_blank"><Tv size={14} /> Sala</Link>}
               {s.metodo === "VERIFICABLE" && <Link to={`/sorteos/${s.id}/verificar`} className="btn btn-chico"><ShieldCheck size={14} /> Verificación</Link>}
             </span>
           )}
@@ -179,6 +213,7 @@ function AdminSorteos() {
     id: s.id, titulo: s.titulo, premio: s.premio || "", descripcion: s.descripcion || "", bases: s.bases || "",
     totalNumeros: s.totalNumeros, precioPorNumero: s.precioPorNumero, maxPorPersona: s.maxPorPersona || 10,
     fechaSorteo: s.fechaSorteo || "", vendidos: s.vendidos, reservados: s.reservados,
+    modalidad: s.modalidad || "CLASICO", cantidadGanadores: s.modalidad === "LLUVIA" ? s.cantidadGanadores : 3, suplentes: s.modalidad === "LLUVIA" ? s.suplentes : 2,
   });
 
   return (

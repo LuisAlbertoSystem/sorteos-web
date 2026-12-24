@@ -3,14 +3,15 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ShieldCheck, ExternalLink, RotateCcw } from "lucide-react";
 import api from "../api/axios";
 import { Aviso, Esqueleto } from "../components/ui";
-import { FARO, derivarGanador, pedirRonda, sha256Hex, textoParticipantes, verificarFirma } from "../lib/verificacion";
+import { FARO, derivarGanador, derivarPosiciones, pedirRonda, sha256Hex, textoSegun, verificarFirma } from "../lib/verificacion";
+import { ordinal } from "../lib/lluvia";
 import { mensajeError, numeroTxt, restante } from "../lib/format";
 import { useAhora } from "../lib/hooks";
 
 const PASOS = [
   { clave: "lista", titulo: "La lista sellada es la que dice el servidor" },
   { clave: "faro", titulo: "La señal del faro es auténtica" },
-  { clave: "ganador", titulo: "La fórmula da el mismo ganador" },
+  { clave: "ganador", titulo: "La fórmula da el mismo resultado" },
 ];
 
 function Paso({ n, titulo, estado, children }) {
@@ -51,7 +52,7 @@ function Verificar() {
     };
     try {
       poner("lista", "corre");
-      const hash = await sha256Hex(textoParticipantes(v.sorteoId, v.numeros));
+      const hash = await sha256Hex(textoSegun(v.algoritmo, v.sorteoId, v.numeros));
       poner("lista", hash === v.hashParticipantes ? "ok" : "mal", { hash });
 
       if (!v.aleatoriedad) { setCorriendo(false); return; }
@@ -64,6 +65,13 @@ function Verificar() {
       poner("faro", firmaOk && aleatOk && coincide ? "ok" : "mal", { firmaOk, aleatOk, coincide, punto: directo.punto });
 
       poner("ganador", "corre");
+      if (v.algoritmo === "lecherazos-v2") {
+        const r = await derivarPosiciones({ sorteoId: v.sorteoId, numeros: v.numeros, aleatoriedad: directo.aleatoriedad, rondaFaro: v.rondaFaro, posiciones: v.posiciones.length });
+        const iguales = r.posiciones.length === v.posiciones.length && r.posiciones.every((p, i) =>
+          p.numero === v.posiciones[i].numero && p.indice === v.posiciones[i].indice && p.posicion === v.posiciones[i].posicion);
+        poner("ganador", iguales ? "ok" : "mal", { posiciones: r.posiciones });
+        return;
+      }
       const g = await derivarGanador({ sorteoId: v.sorteoId, numeros: v.numeros, aleatoriedad: directo.aleatoriedad, rondaFaro: v.rondaFaro });
       poner("ganador", g.numeroGanador === v.numeroGanador && g.indice === v.indiceGanador ? "ok" : "mal", g);
     } catch (e) {
@@ -88,6 +96,9 @@ function Verificar() {
   const t = Math.max(...v.numeros, 0) + 1;
   const msRonda = v.rondaFaroFecha ? new Date(v.rondaFaroFecha).getTime() - ahora : null;
   const urlFaro = `${FARO.puntos[0]}/${FARO.cadena}/public/${v.rondaFaro}`;
+  const v2 = v.algoritmo === "lecherazos-v2";
+  const posiciones = detalle.ganador?.posiciones || v.posiciones || [];
+  const etiquetaPos = (p) => (p <= v.cantidadGanadores ? `${ordinal(p)} premio` : `Suplente ${p - v.cantidadGanadores}`);
 
   return (
     <main className="marco pagina" style={{ maxWidth: 820 }}>
@@ -105,7 +116,21 @@ function Verificar() {
         )}
       </div>
 
-      {todoOk && (
+      {todoOk && v2 && (
+        <div className="panel panel-p pila" style={{ marginBottom: 18 }}>
+          <p>
+            <ShieldCheck size={16} color="var(--senal)" style={{ verticalAlign: -3, marginRight: 6 }} />
+            Tu navegador repitió la cuenta sin usar nada nuestro salvo la lista sellada, y llegó a las mismas {posiciones.length} posiciones.
+          </p>
+          <ol className="lista-premios">
+            {posiciones.map((p) => (
+              <li key={p.posicion}><span className="tenue">{etiquetaPos(p.posicion)}</span><span className="fuerte mono iris-txt">{numeroTxt(p.numero, t)}</span></li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {todoOk && !v2 && (
         <div className="panel panel-p fila" style={{ gap: 20, marginBottom: 18, flexWrap: "wrap" }}>
           <div className="ganador-grande iris-txt" style={{ fontSize: 88 }}>{numeroTxt(v.numeroGanador, t)}</div>
           <p style={{ flex: 1, minWidth: 220 }}>
@@ -149,7 +174,23 @@ function Verificar() {
         </Paso>
 
         <Paso n={3} titulo={PASOS[2].titulo} estado={resultado.ganador}>
-          {v.aleatoriedad ? (
+          {v.aleatoriedad && v2 ? (
+            <>
+              <span>
+                HMAC-SHA256 con la señal como clave, una vez por posición. Cada número que sale se retira de la lista antes de sacar el siguiente,
+                así nadie gana dos veces.
+              </span>
+              <ol className="lista-premios" style={{ marginTop: 4 }}>
+                {posiciones.map((p) => (
+                  <li key={p.posicion}>
+                    <span className="tenue">{etiquetaPos(p.posicion)} · lugar {p.indice}{p.intentos > 1 ? ` (${p.intentos} intentos)` : ""}</span>
+                    <span className="mono senal-txt">{numeroTxt(p.numero, t)}</span>
+                  </li>
+                ))}
+              </ol>
+              {detalle.ganador?.error && <Aviso tipo="error">{detalle.ganador.error}</Aviso>}
+            </>
+          ) : v.aleatoriedad ? (
             <>
               <span>
                 HMAC-SHA256 con la señal como clave → posición <span className="mono">{detalle.ganador?.indice ?? v.indiceGanador}</span> de {v.numeros.length}
