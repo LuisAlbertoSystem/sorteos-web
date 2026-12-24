@@ -1,55 +1,91 @@
-import { useState } from "react";
-import { KeyRound, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import api from "../api/axios";
-import { getCorreo } from "../lib/sesion";
-import { mensajeError } from "../lib/format";
-import { Reveal } from "../components/ui";
+import { Aviso, Esqueleto } from "../components/ui";
+import { cerrarSesion } from "../lib/sesion";
+import { mensajeError, soloDigitos } from "../lib/format";
 
 function Cuenta() {
-  const [actual, setActual] = useState("");
-  const [nueva, setNueva] = useState("");
-  const [repetir, setRepetir] = useState("");
-  const [mensaje, setMensaje] = useState({ tipo: "", texto: "" });
-  const [enviando, setEnviando] = useState(false);
+  const navigate = useNavigate();
+  const [perfil, setPerfil] = useState(null);
+  const [msgPerfil, setMsgPerfil] = useState(null);
+  const [clave, setClave] = useState({ actual: "", nueva: "" });
+  const [msgClave, setMsgClave] = useState(null);
 
-  const cambiar = async (e) => {
+  useEffect(() => {
+    api.get("/cuenta").then((r) => setPerfil({ ...r.data, telefono: r.data.telefono || "" })).catch(() => setPerfil({}));
+  }, []);
+
+  const guardarPerfil = async (e) => {
     e.preventDefault();
-    if (nueva !== repetir) {
-      setMensaje({ tipo: "error", texto: "Las contraseñas nuevas no coinciden" });
-      return;
-    }
-    setEnviando(true);
-    setMensaje({ tipo: "", texto: "" });
     try {
-      await api.put("/cuenta/password", { passwordActual: actual, passwordNueva: nueva });
-      setMensaje({ tipo: "ok", texto: "Contraseña actualizada" });
-      setActual(""); setNueva(""); setRepetir("");
+      const { data } = await api.put("/cuenta", { nombre: perfil.nombre, telefono: soloDigitos(perfil.telefono) || null });
+      localStorage.setItem("nombre", data.nombre);
+      setMsgPerfil({ tipo: "ok", texto: "Datos guardados" });
     } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo cambiar la contraseña") });
-    } finally {
-      setEnviando(false);
+      setMsgPerfil({ tipo: "error", texto: mensajeError(err) });
     }
   };
 
-  return (
-    <div className="section" style={{ paddingTop: 40, maxWidth: 620 }}>
-      <Reveal>
-        <div className="eyebrow">Tu cuenta</div>
-        <h1 style={{ fontSize: 36, marginBottom: 6 }}>Mi cuenta</h1>
-        <p style={{ marginBottom: 24 }}>Sesión iniciada como <strong style={{ color: "var(--ink)" }}>{getCorreo()}</strong></p>
-      </Reveal>
+  const cambiarClave = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put("/cuenta/password", { passwordActual: clave.actual, passwordNueva: clave.nueva });
+      // Cambiar la contraseña cierra todas las sesiones, también esta: volvemos a entrar
+      cerrarSesion();
+      navigate("/entrar?recuperada=1", { replace: true });
+    } catch (err) {
+      setMsgClave({ tipo: "error", texto: mensajeError(err) });
+    }
+  };
 
-      <Reveal delay={80} className="card card-pad">
-        <h3 style={{ marginBottom: 16 }}><KeyRound size={18} style={{ verticalAlign: -3 }} /> Cambiar contraseña</h3>
-        {mensaje.texto && <div className={`msg ${mensaje.tipo === "ok" ? "msg-ok" : "msg-error"}`}>{mensaje.texto}</div>}
-        <form onSubmit={cambiar}>
-          <div className="field"><label htmlFor="actual">Contraseña actual</label><input id="actual" className="input" type="password" value={actual} onChange={(e) => setActual(e.target.value)} required /></div>
-          <div className="field"><label htmlFor="nueva">Nueva contraseña (mínimo 6)</label><input id="nueva" className="input" type="password" minLength={6} value={nueva} onChange={(e) => setNueva(e.target.value)} required /></div>
-          <div className="field"><label htmlFor="repetir">Repite la nueva contraseña</label><input id="repetir" className="input" type="password" minLength={6} value={repetir} onChange={(e) => setRepetir(e.target.value)} required /></div>
-          <button type="submit" className="btn btn-primary" disabled={enviando}><ShieldCheck size={16} /> {enviando ? "Guardando…" : "Actualizar contraseña"}</button>
+  const salir = () => { cerrarSesion(); navigate("/"); };
+
+  return (
+    <main className="marco pagina" style={{ maxWidth: 640 }}>
+      <div className="cabeza">
+        <div><span className="etq">Cuenta</span><h1 style={{ fontSize: 34 }}>{perfil?.nombre || "Mi cuenta"}</h1><p>{perfil?.correo}</p></div>
+        <button className="btn" onClick={salir}><LogOut size={15} /> Salir</button>
+      </div>
+
+      <div className="pila-g">
+        <form className="panel panel-p formulario" onSubmit={guardarPerfil}>
+          <span className="etq">Tus datos</span>
+          {!perfil ? <Esqueleto alto={110} /> : (
+            <div className="dos-campos">
+              <div className="campo">
+                <label htmlFor="nombre">Nombre</label>
+                <input id="nombre" className="entrada" value={perfil.nombre || ""} onChange={(e) => setPerfil({ ...perfil, nombre: e.target.value })} required />
+              </div>
+              <div className="campo">
+                <label htmlFor="tel">Celular</label>
+                <input id="tel" className="entrada" inputMode="tel" value={perfil.telefono} onChange={(e) => setPerfil({ ...perfil, telefono: e.target.value })} />
+              </div>
+            </div>
+          )}
+          {msgPerfil && <Aviso tipo={msgPerfil.tipo}>{msgPerfil.texto}</Aviso>}
+          <button className="btn" style={{ alignSelf: "flex-start" }}>Guardar</button>
         </form>
-      </Reveal>
-    </div>
+
+        <form className="panel panel-p formulario" onSubmit={cambiarClave}>
+          <span className="etq">Contraseña</span>
+          <div className="dos-campos">
+            <div className="campo">
+              <label htmlFor="actual">Actual</label>
+              <input id="actual" type="password" className="entrada" autoComplete="current-password" value={clave.actual} onChange={(e) => setClave({ ...clave, actual: e.target.value })} required />
+            </div>
+            <div className="campo">
+              <label htmlFor="nueva">Nueva</label>
+              <input id="nueva" type="password" className="entrada" autoComplete="new-password" minLength={6} value={clave.nueva} onChange={(e) => setClave({ ...clave, nueva: e.target.value })} required />
+            </div>
+          </div>
+          <span className="ayuda tenue" style={{ fontSize: 12 }}>Al cambiarla se cierran tus sesiones en todos los equipos.</span>
+          {msgClave && <Aviso tipo={msgClave.tipo}>{msgClave.texto}</Aviso>}
+          <button className="btn" style={{ alignSelf: "flex-start" }}>Cambiar contraseña</button>
+        </form>
+      </div>
+    </main>
   );
 }
 

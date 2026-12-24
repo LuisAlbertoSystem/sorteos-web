@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { KeyRound, Mail, ArrowLeft } from "lucide-react";
 import api from "../api/axios";
+import Acceso from "../components/Acceso";
+import { Aviso } from "../components/ui";
 import { mensajeError, soloDigitos } from "../lib/format";
-import Armadillo from "../components/Armadillo";
-import AuthVisual from "../components/AuthVisual";
 
 function Recuperar() {
   const navigate = useNavigate();
@@ -12,92 +11,58 @@ function Recuperar() {
   const [correo, setCorreo] = useState("");
   const [codigo, setCodigo] = useState("");
   const [nueva, setNueva] = useState("");
-  const [mensaje, setMensaje] = useState({ tipo: "", texto: "" });
+  const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  const pedirCodigo = async (e) => {
+  const enviar = (fn) => async (e) => {
     e.preventDefault();
+    setError("");
     setEnviando(true);
-    setMensaje({ tipo: "", texto: "" });
-    try {
-      await api.post("/solicitar-recuperacion", { correo });
-      setPaso(2);
-      setMensaje({ tipo: "ok", texto: "Si el correo está registrado, te enviamos un código de 6 dígitos." });
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo enviar el código") });
-    } finally {
-      setEnviando(false);
-    }
+    try { await fn(); } catch (err) { setError(mensajeError(err)); } finally { setEnviando(false); }
   };
 
-  const cambiar = async (e) => {
-    e.preventDefault();
-    setEnviando(true);
-    setMensaje({ tipo: "", texto: "" });
-    try {
-      await api.post("/confirmar-recuperacion", { correo, codigo, nuevaPassword: nueva });
-      navigate("/login", { state: { registrado: true } });
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo cambiar la contraseña") });
-    } finally {
-      setEnviando(false);
-    }
-  };
+  const pedir = enviar(async () => {
+    await api.post("/solicitar-recuperacion", { correo: correo.trim() });
+    setPaso(2);
+  });
+
+  const cambiar = enviar(async () => {
+    await api.post("/confirmar-recuperacion", { correo: correo.trim(), codigo, nuevaPassword: nueva });
+    navigate("/entrar?recuperada=1", { replace: true });
+  });
 
   return (
-    <div className="auth-shell">
-      <AuthVisual
-        titulo={<>Recupera tu acceso en <span className="gradient-text">dos pasos</span>.</>}
-        texto="Te enviamos un código al correo. Con él creas una contraseña nueva."
-      />
-      <div className="auth-form">
-        <div className="card auth-card rise">
-          <div className="brand" style={{ marginBottom: 18 }}>
-            <span className="brand-mark"><Armadillo size={38} /></span>
-            <span className="gradient-text">Lecherazos</span>
-          </div>
-          <h2>{paso === 1 ? "Olvidé mi contraseña" : "Escribe tu código"}</h2>
-          <p style={{ marginBottom: 22 }}>
-            {paso === 1 ? "Ingresa el correo de tu cuenta." : `Revisa ${correo} (también la carpeta de spam).`}
-          </p>
-
-          {mensaje.texto && <div className={`msg ${mensaje.tipo === "ok" ? "msg-ok" : "msg-error"}`}>{mensaje.texto}</div>}
-
-          {paso === 1 ? (
-            <form onSubmit={pedirCodigo}>
-              <div className="field">
-                <label htmlFor="correo"><Mail size={14} style={{ verticalAlign: -2 }} /> Correo</label>
-                <input id="correo" className="input" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} required />
-              </div>
-              <button type="submit" className="btn btn-primary btn-block" disabled={enviando}>
-                {enviando ? "Enviando…" : "Enviar código"}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={cambiar}>
-              <div className="field">
-                <label htmlFor="codigo"><KeyRound size={14} style={{ verticalAlign: -2 }} /> Código (6 dígitos)</label>
-                <input id="codigo" className="input input-otp" inputMode="numeric" maxLength={6} value={codigo} onChange={(e) => setCodigo(soloDigitos(e.target.value))} required />
-              </div>
-              <div className="field">
-                <label htmlFor="nueva">Nueva contraseña (mínimo 6 caracteres)</label>
-                <input id="nueva" className="input" type="password" minLength={6} value={nueva} onChange={(e) => setNueva(e.target.value)} required />
-              </div>
-              <button type="submit" className="btn btn-primary btn-block" disabled={enviando || codigo.length !== 6}>
-                {enviando ? "Guardando…" : "Cambiar contraseña"}
-              </button>
-              <button type="button" className="btn btn-link" style={{ marginTop: 14 }} onClick={() => setPaso(1)}>
-                <ArrowLeft size={14} /> Usar otro correo
-              </button>
-            </form>
-          )}
-
-          <p style={{ fontSize: 14, marginTop: 22, textAlign: "center" }}>
-            <Link to="/login" style={{ color: "var(--cyan)", fontWeight: 600 }}>Volver a ingresar</Link>
-          </p>
-        </div>
+    <Acceso titulo="Recupera tu acceso." texto="Te enviamos un código de 6 dígitos a tu correo. Vence en 15 minutos.">
+      <div className="pila-g">
+        <div><span className="etq">Paso {paso} de 2</span><h1 style={{ fontSize: 30, marginTop: 8 }}>{paso === 1 ? "¿Cuál es tu correo?" : "Revisa tu correo"}</h1></div>
+        {paso === 1 ? (
+          <form className="formulario" onSubmit={pedir}>
+            <div className="campo">
+              <label htmlFor="correo">Correo de tu cuenta</label>
+              <input id="correo" className="entrada" type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} required autoFocus />
+            </div>
+            {error && <Aviso tipo="error">{error}</Aviso>}
+            <button className="btn btn-senal btn-grande" disabled={enviando}>{enviando ? "Enviando…" : "Enviarme el código"}</button>
+          </form>
+        ) : (
+          <form className="formulario" onSubmit={cambiar}>
+            <Aviso>Si <strong>{correo}</strong> tiene cuenta, ya te llegó un código. Mira también en «spam».</Aviso>
+            <div className="campo">
+              <label htmlFor="codigo">Código</label>
+              <input id="codigo" className="entrada entrada-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={codigo} onChange={(e) => setCodigo(soloDigitos(e.target.value))} required autoFocus />
+            </div>
+            <div className="campo">
+              <label htmlFor="nueva">Nueva contraseña</label>
+              <input id="nueva" className="entrada" type="password" autoComplete="new-password" minLength={6} value={nueva} onChange={(e) => setNueva(e.target.value)} required />
+            </div>
+            {error && <Aviso tipo="error">{error}</Aviso>}
+            <button className="btn btn-senal btn-grande" disabled={enviando || codigo.length !== 6}>{enviando ? "Guardando…" : "Cambiar contraseña"}</button>
+            <button type="button" className="btn btn-fantasma" onClick={() => setPaso(1)}>Usar otro correo</button>
+          </form>
+        )}
+        <Link to="/entrar" className="tenue" style={{ fontSize: 14 }}>Volver a entrar</Link>
       </div>
-    </div>
+    </Acceso>
   );
 }
 
