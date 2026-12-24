@@ -1,195 +1,199 @@
-import { useEffect, useState } from "react";
-import { Pencil, Trash2, ImagePlus, Trophy, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Plus, Pencil, ImagePlus, Lock, Radio, Ban, Trash2, ShieldCheck, ExternalLink } from "lucide-react";
 import api, { archivoUrl } from "../../api/axios";
 import AdminLayout from "../../layouts/AdminLayout";
-import { Badge, Reveal } from "../../components/ui";
-import { monto, mensajeError } from "../../lib/format";
+import { Aviso, Estado, Hoja, Medidor, Esqueleto } from "../../components/ui";
+import { useNotita } from "../../lib/notita";
+import { MiniCumulo } from "../../components/Cumulo";
+import { monto, mensajeError, camposError, restante, numeroTxt, fecha } from "../../lib/format";
+import { useAhora, useSondeo } from "../../lib/hooks";
 
-const VACIO = { titulo: "", descripcion: "", totalNumeros: "", precioPorNumero: "" };
+const VACIO = { titulo: "", premio: "", descripcion: "", bases: "", totalNumeros: 100, precioPorNumero: "", maxPorPersona: 10, fechaSorteo: "" };
 
-function AdminSorteos() {
-  const [sorteos, setSorteos] = useState([]);
-  const [editando, setEditando] = useState(null);
-  const [form, setForm] = useState(VACIO);
-  const [mensaje, setMensaje] = useState({ tipo: "", texto: "" });
-  const [mostrarForm, setMostrarForm] = useState(false);
-
-  const cargar = () =>
-    api.get("/sorteos").then((r) => setSorteos(r.data)).catch(() => setMensaje({ tipo: "error", texto: "Error al cargar sorteos" }));
-
-  useEffect(() => { cargar(); }, []);
-
-  const cambiar = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const cerrarForm = () => {
-    setEditando(null);
-    setForm(VACIO);
-    setMostrarForm(false);
-  };
+function FormSorteo({ inicial, onListo, onCerrar }) {
+  const [f, setF] = useState(inicial || VACIO);
+  const [error, setError] = useState("");
+  const [campos, setCampos] = useState({});
+  const [guardando, setGuardando] = useState(false);
+  const editando = Boolean(inicial?.id);
+  const conVentas = editando && (inicial.vendidos > 0 || inicial.reservados > 0);
+  const cambiar = (e) => setF({ ...f, [e.target.name]: e.target.value });
 
   const guardar = async (e) => {
     e.preventDefault();
-    setMensaje({ tipo: "", texto: "" });
+    setGuardando(true);
+    setError("");
+    setCampos({});
+    const cuerpo = {
+      ...f,
+      totalNumeros: Number(f.totalNumeros),
+      precioPorNumero: Number(f.precioPorNumero),
+      maxPorPersona: Number(f.maxPorPersona) || 10,
+      fechaSorteo: f.fechaSorteo || null,
+    };
     try {
-      if (editando) {
-        await api.put(`/sorteos/${editando.id}`, form);
-        setMensaje({ tipo: "ok", texto: "Sorteo actualizado" });
-      } else {
-        await api.post("/sorteos", form);
-        setMensaje({ tipo: "ok", texto: "Sorteo creado. Sus números ya están listos." });
-      }
-      cerrarForm();
-      cargar();
+      if (editando) await api.put(`/sorteos/${inicial.id}`, cuerpo);
+      else await api.post("/sorteos", cuerpo);
+      onListo(editando ? "Sorteo actualizado" : "Sorteo creado: sus números ya están listos");
     } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "Error al guardar. Revisa los campos.") });
+      setError(mensajeError(err, "Revisa los campos"));
+      setCampos(camposError(err));
+    } finally {
+      setGuardando(false);
     }
   };
 
-  const editar = (s) => {
-    setEditando(s);
-    setMostrarForm(true);
-    setForm({
-      titulo: s.titulo,
-      descripcion: s.descripcion || "",
-      totalNumeros: s.totalNumeros,
-      precioPorNumero: s.precioPorNumero,
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const eliminar = async (id) => {
-    if (!confirm("¿Eliminar este sorteo? Solo se permite si no tiene números reservados o vendidos.")) return;
-    try {
-      await api.delete(`/sorteos/${id}`);
-      setMensaje({ tipo: "ok", texto: "Sorteo eliminado" });
-      cargar();
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo eliminar") });
-    }
-  };
-
-  const subirImagen = async (id, archivo) => {
-    const datos = new FormData();
-    datos.append("archivo", archivo);
-    try {
-      await api.post(`/sorteos/${id}/imagen`, datos);
-      cargar();
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo subir la imagen") });
-    }
-  };
-
-  const cancelar = async (id) => {
-    if (!confirm("¿Cancelar este sorteo? Se liberan los números reservados y, si hay números pagados, se crean devoluciones pendientes en Finanzas.")) return;
-    try {
-      await api.post(`/sorteos/${id}/cancelar`);
-      setMensaje({ tipo: "ok", texto: "Sorteo cancelado" });
-      cargar();
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo cancelar") });
-    }
-  };
-
-  const finalizar = async (id, numero) => {
-    if (!confirm(`¿Finalizar el sorteo con el número ${numero}? Se notificará al ganador por correo.`)) return;
-    try {
-      await api.post(`/sorteos/${id}/finalizar`, { numeroGanador: Number(numero) });
-      setMensaje({ tipo: "ok", texto: "Sorteo finalizado. ¡Felicidades al ganador!" });
-      cargar();
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "Error al finalizar") });
-    }
-  };
-
-  const accion = (
-    <button className="btn btn-primary" onClick={() => (mostrarForm ? cerrarForm() : setMostrarForm(true))}>
-      {mostrarForm ? <><X size={16} /> Cerrar</> : <><Plus size={16} /> Nuevo sorteo</>}
-    </button>
-  );
+  const error_ = (k) => campos[k] && <span className="ayuda" style={{ color: "var(--rojo)" }}>{campos[k]}</span>;
 
   return (
-    <AdminLayout eyebrow="Gestión" title="Sorteos" acciones={accion}>
-      {mensaje.texto && <div className={`msg ${mensaje.tipo === "ok" ? "msg-ok" : "msg-error"}`}>{mensaje.texto}</div>}
-
-      {mostrarForm && (
-        <Reveal className="card panel" style={{ marginBottom: 24 }}>
-          <h3>{editando ? `Editando: ${editando.titulo}` : "Crear nuevo sorteo"}</h3>
-          <p className="muted" style={{ marginBottom: 16 }}>
-            {editando ? "Si subes la cantidad de números, se agregan los nuevos." : "Se generan automáticamente todos los números."}
-          </p>
-          <form onSubmit={guardar}>
-            <div className="form-grid">
-              <div className="field"><label>Título</label><input className="input" name="titulo" value={form.titulo} onChange={cambiar} required /></div>
-              <div className="field"><label>Descripción</label><input className="input" name="descripcion" value={form.descripcion} onChange={cambiar} /></div>
-              <div className="field"><label>Total de números</label><input className="input" type="number" min="1" name="totalNumeros" value={form.totalNumeros} onChange={cambiar} required /></div>
-              <div className="field"><label>Precio por número (S/)</label><input className="input" type="number" step="0.01" min="0.01" name="precioPorNumero" value={form.precioPorNumero} onChange={cambiar} required /></div>
-            </div>
-            <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-              <button type="submit" className="btn btn-primary">{editando ? "Guardar cambios" : "Crear sorteo"}</button>
-              <button type="button" className="btn" onClick={cerrarForm}>Cancelar</button>
-            </div>
-          </form>
-        </Reveal>
-      )}
-
-      {sorteos.length === 0 && <div className="card empty">No hay sorteos todavía. Crea el primero.</div>}
-
-      <div className="grid-cards">
-        {sorteos.map((s, i) => {
-          const imagen = archivoUrl(s.imagenUrl);
-          return (
-            <Reveal key={s.id} delay={Math.min(i, 6) * 60}>
-              <div className="card sorteo-card">
-                <div className="sorteo-media" style={imagen ? { backgroundImage: `url("${imagen}")` } : undefined}>
-                  <Badge estado={s.estado} />
-                </div>
-                <div className="sorteo-body">
-                  <h3>{s.titulo}</h3>
-                  <div className="sorteo-meta" style={{ marginTop: 0 }}>
-                    <span className="chip">{s.totalNumeros} números</span>
-                    <span className="chip">{monto(s.precioPorNumero)}</span>
-                    {s.ganadorNombre && <span className="chip"><Trophy size={14} /> {s.ganadorNombre}</span>}
-                  </div>
-
-                  <div className="row-actions" style={{ marginTop: 8 }}>
-                    <button className="btn btn-sm" onClick={() => editar(s)} disabled={s.estado === "FINALIZADO"}>
-                      <Pencil size={14} /> Editar
-                    </button>
-                    <button className="btn btn-sm btn-danger" onClick={() => eliminar(s.id)}>
-                      <Trash2 size={14} /> Eliminar
-                    </button>
-                    <label className="btn btn-sm" style={{ cursor: "pointer" }}>
-                      <ImagePlus size={14} /> Imagen
-                      <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && subirImagen(s.id, e.target.files[0])} />
-                    </label>
-                  </div>
-
-                  {s.estado === "ACTIVO" && (
-                    <FinalizarForm onFinalizar={(n) => finalizar(s.id, n)} />
-                  )}
-                  {s.estado === "ACTIVO" && (
-                    <button className="btn btn-sm btn-danger" style={{ marginTop: 8 }} onClick={() => cancelar(s.id)}>Cancelar sorteo</button>
-                  )}
-                </div>
-              </div>
-            </Reveal>
-          );
-        })}
+    <form className="formulario" onSubmit={guardar}>
+      <div className="campo"><label htmlFor="t">Título</label><input id="t" name="titulo" className="entrada" value={f.titulo} onChange={cambiar} required autoFocus />{error_("titulo")}</div>
+      <div className="campo"><label htmlFor="p">Premio</label><input id="p" name="premio" className="entrada" placeholder="Ej.: iPhone 16 de 128 GB, nuevo y sellado" value={f.premio || ""} onChange={cambiar} /></div>
+      <div className="dos-campos">
+        <div className="campo">
+          <label htmlFor="n">Cantidad de números</label>
+          <input id="n" name="totalNumeros" type="number" min={1} max={100000} className="entrada mono" value={f.totalNumeros} onChange={cambiar} required />
+          <span className="ayuda">Del {numeroTxt(0, f.totalNumeros)} al {numeroTxt(Math.max(0, f.totalNumeros - 1), f.totalNumeros)}</span>
+          {error_("totalNumeros")}
+        </div>
+        <div className="campo">
+          <label htmlFor="pr">Precio por número (S/)</label>
+          <input id="pr" name="precioPorNumero" type="number" min="0.5" step="0.5" className="entrada mono" value={f.precioPorNumero} onChange={cambiar} required disabled={conVentas} />
+          {conVentas && <span className="ayuda">No se puede cambiar: ya hay números apartados o vendidos.</span>}
+          {error_("precioPorNumero")}
+        </div>
+        <div className="campo">
+          <label htmlFor="m">Máximo por persona</label>
+          <input id="m" name="maxPorPersona" type="number" min={1} max={100} className="entrada mono" value={f.maxPorPersona} onChange={cambiar} />
+          <span className="ayuda">Evita que una sola persona aparte todo.</span>
+        </div>
+        <div className="campo">
+          <label htmlFor="fs">Fecha anunciada del sorteo</label>
+          <input id="fs" name="fechaSorteo" type="datetime-local" className="entrada" value={(f.fechaSorteo || "").slice(0, 16)} onChange={cambiar} />
+        </div>
       </div>
-    </AdminLayout>
+      <div className="campo"><label htmlFor="d">Descripción</label><textarea id="d" name="descripcion" className="entrada" value={f.descripcion || ""} onChange={cambiar} /></div>
+      <div className="campo"><label htmlFor="b">Bases de este sorteo</label><textarea id="b" name="bases" className="entrada" placeholder="Condiciones del premio, entrega, plazos…" value={f.bases || ""} onChange={cambiar} /></div>
+      {f.totalNumeros && f.precioPorNumero && (
+        <span className="tenue" style={{ fontSize: 13 }}>Si se venden todos: <span className="mono suave">{monto(Number(f.totalNumeros) * Number(f.precioPorNumero))}</span></span>
+      )}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <div className="fila">
+        <button type="button" className="btn" onClick={onCerrar}>Cancelar</button>
+        <button className="btn btn-senal" style={{ flex: 1 }} disabled={guardando}>{guardando ? "Guardando…" : editando ? "Guardar cambios" : "Crear sorteo"}</button>
+      </div>
+    </form>
   );
 }
 
-function FinalizarForm({ onFinalizar }) {
-  const [numero, setNumero] = useState("");
+function FilaSorteo({ s, ahora, onAccion, onEditar, onImagen }) {
+  const imagen = archivoUrl(s.imagenUrl);
+  const msRonda = s.rondaFaroFecha ? new Date(s.rondaFaroFecha).getTime() - ahora : null;
   return (
-    <form
-      onSubmit={(e) => { e.preventDefault(); onFinalizar(numero); setNumero(""); }}
-      style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}
-    >
-      <input className="input" type="number" min="0" placeholder="N° tómbola" value={numero} onChange={(e) => setNumero(e.target.value)} style={{ maxWidth: 140 }} required />
-      <button type="submit" className="btn btn-success btn-sm"><Trophy size={14} /> Finalizar</button>
-    </form>
+    <div className="panel panel-p" style={{ display: "grid", gridTemplateColumns: "88px 1fr", gap: 18 }}>
+      <div style={{ position: "relative", width: 88, height: 88, borderRadius: 12, overflow: "hidden", background: imagen ? `center/cover url("${imagen}")` : "var(--capa-2)" }}>
+        {!imagen && <MiniCumulo semilla={s.id} total={s.totalNumeros} vendidos={s.vendidos} reservados={s.reservados} puntos={160} />}
+      </div>
+      <div className="pila" style={{ gap: 10, minWidth: 0 }}>
+        <div className="fila-sep">
+          <div style={{ minWidth: 0 }}>
+            <div className="fila" style={{ gap: 8, flexWrap: "wrap" }}><h3>{s.titulo}</h3><Estado estado={s.estado} /></div>
+            <span className="tenue" style={{ fontSize: 13 }}>{s.totalNumeros} números · {monto(s.precioPorNumero)} · máx. {s.maxPorPersona}/persona{s.fechaSorteo && ` · ${fecha(s.fechaSorteo)}`}</span>
+          </div>
+          <Link to={`/sorteos/${s.id}`} className="btn btn-chico btn-fantasma" target="_blank"><ExternalLink size={14} /></Link>
+        </div>
+        <Medidor vendidos={s.vendidos} reservados={s.reservados} total={s.totalNumeros} barras={40} />
+        <span className="mono tenue" style={{ fontSize: 12 }}>{s.vendidos} vendidos · {s.reservados} apartados · {s.disponibles} libres · {monto(Number(s.precioPorNumero) * s.vendidos)}</span>
+
+        <div className="fila" style={{ flexWrap: "wrap", gap: 6 }}>
+          {s.estado === "ACTIVO" && (
+            <>
+              <button className="btn btn-chico" onClick={() => onEditar(s)}><Pencil size={14} /> Editar</button>
+              <label className="btn btn-chico"><ImagePlus size={14} /> Foto<input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onImagen(s, e.target.files[0])} /></label>
+              <button className="btn btn-chico btn-senal" onClick={() => onAccion(s, "cerrar")}><Lock size={14} /> Cerrar ventas y sortear</button>
+            </>
+          )}
+          {s.estado === "CERRADO" && (
+            <>
+              <span className="fila" style={{ gap: 8, fontSize: 13 }}><Radio size={15} color="var(--ambar)" />Ronda {s.rondaFaro} · {msRonda > 0 ? `llega en ${restante(msRonda)}` : "la señal ya llegó, se sortea sola en segundos"}</span>
+              <button className="btn btn-chico" disabled={msRonda > 0} onClick={() => onAccion(s, "sortear")}>Sortear ahora</button>
+            </>
+          )}
+          {s.estado === "FINALIZADO" && (
+            <span className="fila" style={{ gap: 10, fontSize: 14 }}>
+              Ganó <span className="mono iris-txt" style={{ fontSize: 18 }}>{numeroTxt(s.numeroGanador ?? 0, s.totalNumeros)}</span> {s.ganadorNombre}
+              {s.metodo === "VERIFICABLE" && <Link to={`/sorteos/${s.id}/verificar`} className="btn btn-chico"><ShieldCheck size={14} /> Verificación</Link>}
+            </span>
+          )}
+          {(s.estado === "ACTIVO" || s.estado === "CERRADO") && (
+            <button className="btn btn-chico btn-peligro" onClick={() => onAccion(s, "cancelar")}><Ban size={14} /> Cancelar</button>
+          )}
+          {s.estado === "ACTIVO" && s.vendidos + s.reservados === 0 && (
+            <button className="btn btn-chico btn-fantasma" onClick={() => onAccion(s, "eliminar")} aria-label="Eliminar"><Trash2 size={14} /></button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const PREGUNTA = {
+  cerrar: "¿Cerrar las ventas? Se sella la lista de números pagados, se liberan los apartados sin pagar y el ganador saldrá solo con la señal del faro en ~1 minuto. No se puede deshacer.",
+  cancelar: "¿Cancelar el sorteo? Los apartados se liberan y los pagados quedan como devoluciones pendientes. Se avisa a todos por correo.",
+  eliminar: "¿Eliminar el sorteo? Solo se puede si nadie apartó ni compró.",
+  sortear: "¿Sortear ahora con la señal del faro?",
+};
+
+function AdminSorteos() {
+  const notita = useNotita();
+  const ahora = useAhora();
+  const [sorteos, setSorteos] = useState(null);
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState("");
+
+  const cargar = useCallback(() => api.get("/sorteos").then((r) => setSorteos(r.data.sort((a, b) => b.id - a.id))).catch(() => setError("No se pudieron cargar los sorteos")), []);
+  useEffect(() => { cargar(); }, [cargar]);
+  useSondeo(cargar, (sorteos || []).some((s) => s.estado === "CERRADO") ? 5000 : 30000);
+
+  const accion = async (s, que) => {
+    if (!confirm(PREGUNTA[que])) return;
+    setError("");
+    try {
+      if (que === "eliminar") await api.delete(`/sorteos/${s.id}`);
+      else await api.post(`/sorteos/${s.id}/${que}`);
+      notita({ cerrar: "Ventas cerradas. Esperando la señal…", cancelar: "Sorteo cancelado", eliminar: "Sorteo eliminado", sortear: "¡Sorteado!" }[que]);
+      cargar();
+    } catch (err) {
+      setError(mensajeError(err));
+    }
+  };
+
+  const imagen = async (s, archivo) => {
+    const datos = new FormData();
+    datos.append("archivo", archivo);
+    try { await api.post(`/sorteos/${s.id}/imagen`, datos); notita("Foto actualizada"); cargar(); } catch (err) { setError(mensajeError(err, "No se pudo subir la foto")); }
+  };
+
+  const editar = (s) => setForm({
+    id: s.id, titulo: s.titulo, premio: s.premio || "", descripcion: s.descripcion || "", bases: s.bases || "",
+    totalNumeros: s.totalNumeros, precioPorNumero: s.precioPorNumero, maxPorPersona: s.maxPorPersona || 10,
+    fechaSorteo: s.fechaSorteo || "", vendidos: s.vendidos, reservados: s.reservados,
+  });
+
+  return (
+    <AdminLayout etq="Catálogo" titulo="Sorteos" acciones={<button className="btn btn-senal" onClick={() => setForm(VACIO)}><Plus size={16} /> Nuevo sorteo</button>}>
+      <div className="pila">
+        {error && <Aviso tipo="error">{error}</Aviso>}
+        {!sorteos && <Esqueleto alto={140} />}
+        {sorteos?.length === 0 && <div className="panel vacio"><p>Aún no hay sorteos. Crea el primero.</p></div>}
+        {sorteos?.map((s) => <FilaSorteo key={s.id} s={s} ahora={ahora} onAccion={accion} onEditar={editar} onImagen={imagen} />)}
+      </div>
+
+      <Hoja abierta={Boolean(form)} onCerrar={() => setForm(null)} titulo={form?.id ? "Editar sorteo" : "Nuevo sorteo"} ancha>
+        {form && <FormSorteo inicial={form} onCerrar={() => setForm(null)} onListo={(m) => { notita(m); setForm(null); cargar(); }} />}
+      </Hoja>
+    </AdminLayout>
   );
 }
 
