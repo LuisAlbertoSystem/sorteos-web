@@ -1,91 +1,63 @@
 import { useEffect, useState } from "react";
-import { Save, Upload, QrCode } from "lucide-react";
+import { Upload } from "lucide-react";
 import api, { archivoUrl } from "../../api/axios";
 import AdminLayout from "../../layouts/AdminLayout";
-import { Reveal } from "../../components/ui";
+import { Aviso } from "../../components/ui";
+import { useNotita } from "../../lib/notita";
 import { mensajeError, soloDigitos } from "../../lib/format";
 
 function AdminConfiguracion() {
-  const [form, setForm] = useState({ numeroYape: "", numeroPlin: "", numeroWhatsapp: "" });
+  const notita = useNotita();
+  const [f, setF] = useState({ numeroYape: "", numeroPlin: "", numeroWhatsapp: "" });
   const [qr, setQr] = useState(null);
-  const [mensaje, setMensaje] = useState({ tipo: "", texto: "" });
+  const [error, setError] = useState("");
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     api.get("/configuracion").then((r) => {
-      setForm({
-        numeroYape: r.data.numeroYape || "",
-        numeroPlin: r.data.numeroPlin || "",
-        numeroWhatsapp: r.data.numeroWhatsapp || "",
-      });
+      setF({ numeroYape: r.data.numeroYape || "", numeroPlin: r.data.numeroPlin || "", numeroWhatsapp: r.data.numeroWhatsapp || "" });
       setQr(archivoUrl(r.data.qrImagenUrl));
-    });
+    }).catch(() => setError("No se pudo cargar la configuración"));
   }, []);
 
-  const cambiar = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const cambiar = (e) => setF({ ...f, [e.target.name]: soloDigitos(e.target.value) });
 
   const guardar = async (e) => {
     e.preventDefault();
     setGuardando(true);
-    setMensaje({ tipo: "", texto: "" });
-    try {
-      await api.put("/configuracion", form);
-      setMensaje({ tipo: "ok", texto: "Datos de pago guardados" });
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo guardar") });
-    } finally {
-      setGuardando(false);
-    }
+    setError("");
+    try { await api.put("/configuracion", f); notita("Datos de pago guardados"); } catch (err) { setError(mensajeError(err, "No se pudo guardar")); } finally { setGuardando(false); }
   };
 
   const subirQr = async (archivo) => {
     const datos = new FormData();
     datos.append("archivo", archivo);
-    try {
-      const { data } = await api.post("/configuracion/qr", datos);
-      setQr(archivoUrl(data.qrImagenUrl));
-      setMensaje({ tipo: "ok", texto: "QR actualizado" });
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: mensajeError(err, "No se pudo subir el QR") });
-    }
+    try { const { data } = await api.post("/configuracion/qr", datos); setQr(archivoUrl(data.qrImagenUrl)); notita("QR actualizado"); } catch (err) { setError(mensajeError(err, "No se pudo subir el QR")); }
   };
 
   return (
-    <AdminLayout eyebrow="Cobros" title="Configuración de pagos">
-      {mensaje.texto && <div className={`msg ${mensaje.tipo === "ok" ? "msg-ok" : "msg-error"}`}>{mensaje.texto}</div>}
+    <AdminLayout etq="Cobros" titulo="Ajustes de pago">
+      <div className="dos" style={{ gridTemplateColumns: "minmax(0,1fr) 280px" }}>
+        <form className="panel panel-p formulario" onSubmit={guardar}>
+          <span className="etq">Lo que ve la persona al pagar</span>
+          <div className="dos-campos">
+            <div className="campo"><label htmlFor="y">Yape</label><input id="y" name="numeroYape" className="entrada mono" inputMode="tel" value={f.numeroYape} onChange={cambiar} placeholder="999999999" /></div>
+            <div className="campo"><label htmlFor="pl">Plin</label><input id="pl" name="numeroPlin" className="entrada mono" inputMode="tel" value={f.numeroPlin} onChange={cambiar} placeholder="999999999" /></div>
+          </div>
+          <div className="campo">
+            <label htmlFor="w">WhatsApp para comprobantes</label>
+            <input id="w" name="numeroWhatsapp" className="entrada mono" inputMode="tel" value={f.numeroWhatsapp} onChange={cambiar} placeholder="51999999999" />
+            <span className="ayuda">Con código de país, sin «+». Ej.: 51 y luego tu número.</span>
+          </div>
+          {error && <Aviso tipo="error">{error}</Aviso>}
+          <button className="btn btn-senal" style={{ alignSelf: "flex-start" }} disabled={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
+        </form>
 
-      <div className="two-col">
-        <Reveal className="card panel">
-          <h3>Números para cobrar</h3>
-          <p className="muted" style={{ marginBottom: 16 }}>Los clientes los verán al momento de pagar.</p>
-          <form onSubmit={guardar}>
-            <div className="field"><label>Número de Yape</label><input className="input" name="numeroYape" value={form.numeroYape} onChange={cambiar} placeholder="999 999 999" /></div>
-            <div className="field"><label>Número de Plin</label><input className="input" name="numeroPlin" value={form.numeroPlin} onChange={cambiar} placeholder="999 999 999" /></div>
-            <div className="field">
-              <label>WhatsApp para comprobantes</label>
-              <input className="input" name="numeroWhatsapp" value={form.numeroWhatsapp} onChange={cambiar} placeholder="51999999999" />
-              <span className="muted">Con código de país y sin "+". Ej: 51999999999</span>
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={guardando}>
-              <Save size={16} /> {guardando ? "Guardando…" : "Guardar datos"}
-            </button>
-            {form.numeroWhatsapp && <span className="muted" style={{ marginLeft: 12 }}>Se usará: {soloDigitos(form.numeroWhatsapp)}</span>}
-          </form>
-        </Reveal>
-
-        <Reveal delay={100} className="card panel">
-          <h3><QrCode size={18} style={{ verticalAlign: -3 }} /> Código QR de cobro</h3>
-          <p className="muted" style={{ marginBottom: 16 }}>Sube la imagen QR de tu Yape o Plin (JPG, PNG, WEBP o GIF, máximo 5 MB).</p>
-          {qr ? (
-            <img src={qr} alt="QR actual" className="upload-preview" style={{ background: "#fff", padding: 10 }} />
-          ) : (
-            <div className="empty" style={{ border: "1px dashed var(--line)", borderRadius: 16 }}>Aún no hay QR cargado</div>
-          )}
-          <label className="btn btn-primary" style={{ marginTop: 16, cursor: "pointer" }}>
-            <Upload size={16} /> Subir QR
-            <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && subirQr(e.target.files[0])} />
-          </label>
-        </Reveal>
+        <div className="panel panel-p pila" style={{ alignItems: "center", textAlign: "center" }}>
+          <span className="etq">QR de cobro</span>
+          {qr ? <img src={qr} alt="QR de cobro" className="qr" /> : <p className="tenue" style={{ padding: 30 }}>Sin QR todavía</p>}
+          <label className="btn btn-chico"><Upload size={14} /> {qr ? "Cambiar" : "Subir"} QR<input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && subirQr(e.target.files[0])} /></label>
+        </div>
       </div>
     </AdminLayout>
   );
