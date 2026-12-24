@@ -8,11 +8,11 @@ export const TEMAS = {
   NINGUNO: { id: "NINGUNO", nombre: "Identidad normal", frase: "", decor: null, atuendo: null },
   NAVIDAD: {
     id: "NAVIDAD", nombre: "Navidad intergaláctica", frase: "Navidad intergaláctica", decor: "nieve", atuendo: "gorro",
-    saludo: "¡Feliz Navidad, terrícola!",
+    saludo: "¡Feliz Navidad!",
   },
   ANIO_NUEVO: {
     id: "ANIO_NUEVO", nombre: "Año Nuevo", frase: "Año Nuevo en órbita", decor: "chispas", atuendo: "lentes",
-    saludo: "¡Feliz año nuevo, terrícola!",
+    saludo: "¡Feliz año nuevo!",
   },
   SAN_VALENTIN: {
     id: "SAN_VALENTIN", nombre: "San Valentín", frase: "Amor de otro planeta", decor: "corazones", atuendo: "corazones",
@@ -20,7 +20,7 @@ export const TEMAS = {
   },
   SEMANA_SANTA: {
     id: "SEMANA_SANTA", nombre: "Semana Santa", frase: "Semana Santa", decor: null, atuendo: null,
-    saludo: "¡Hola, terrícola!",
+    saludo: "¡Hola! Qué bueno verte",
   },
   DIA_MADRE: {
     id: "DIA_MADRE", nombre: "Día de la Madre", frase: "Para todas las mamás del universo", decor: "petalos", atuendo: "flor",
@@ -36,7 +36,7 @@ export const TEMAS = {
   },
   HALLOWEEN: {
     id: "HALLOWEEN", nombre: "Halloween y Canción Criolla", frase: "Noche de otro mundo", decor: "murcielagos", atuendo: "calabaza",
-    saludo: "¡Buuu! ¡Hola, terrícola!",
+    saludo: "¡Buuu! Qué bueno verte",
   },
   DEPORTES: {
     id: "DEPORTES", nombre: "Gran partido", frase: "Día de partido", decor: "confeti", atuendo: "pelota",

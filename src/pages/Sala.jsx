@@ -131,7 +131,7 @@ export default function Sala() {
       ? <Centro etq="Se cierra en" cifra={restante(msCierre)} />
       : <Centro etq={gratis ? "Entran" : "Vendidos"} cifra={gratis ? s.personas : s.vendidos} />;
   } else if (estado === "CERRADO") {
-    centro = <Centro etq="Lista sellada" cifra={msRonda != null && msRonda > 0 ? restante(msRonda) : "¡Ya!"} />;
+    centro = <Centro etq="El sorteo empieza en" cifra={msRonda != null && msRonda > 0 ? restante(msRonda) : "¡Ya!"} />;
   } else if (estado === "CANCELADO") {
     centro = <Centro etq="Sala cancelada" cifra="—" />;
   } else if (funcion?.etapa === "espera") {
@@ -149,10 +149,11 @@ export default function Sala() {
   };
 
   let xenoDice = null;
-  if (estado === "ACTIVO" && gratis && !yo) xenoDice = tema.saludo ? `${tema.saludo} Entra gratis` : "¡Entra gratis!";
-  else if (estado === "ACTIVO" && yo) xenoDice = "¡Ya estás! No cierres";
-  else if (estado === "CERRADO") xenoDice = "Esperando el faro…";
-  else if (gane) xenoDice = "¡GANASTE!";
+  if (estado === "ACTIVO" && gratis && !yo) xenoDice = `${tema.saludo || "¡Hola!"} Escribe tu nombre y entra gratis`;
+  else if (estado === "ACTIVO" && yo) xenoDice = "¡Listo, ya estás dentro! Quédate para ver el sorteo";
+  else if (estado === "CERRADO") xenoDice = "¡Ya casi! En unos segundos empieza el sorteo";
+  else if (gane) xenoDice = "¡Ganaste! ¡Felicidades!";
+  else if (fin && misVendidos) xenoDice = "¡Gracias por jugar! Te esperamos en el próximo";
 
   return (
     <div className="vivo">

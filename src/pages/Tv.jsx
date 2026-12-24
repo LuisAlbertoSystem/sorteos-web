@@ -70,7 +70,7 @@ export default function Tv() {
       setBienvenida(siguiente ? { ...siguiente, mas: cola.current.length } : null);
       if (siguiente) {
         if (conSonido) sonidos.entra?.();
-        if (conVoz) hablar(`¡Bienvenido, ${siguiente.nombre}!`);
+        if (conVoz) hablar(`¡Hola, ${siguiente.nombre}! Qué bueno que llegaste`);
       }
     }, 2200);
     return () => clearInterval(t);
@@ -82,7 +82,7 @@ export default function Tv() {
   const ultimoEstado = useRef(null);
   useEffect(() => {
     if (estado && ultimoEstado.current && estado !== ultimoEstado.current) {
-      if (estado === "CERRADO" && conVoz) hablar(`¡Lista cerrada! Somos ${s.personas}. Esperamos la señal del faro.`, { prioridad: true });
+      if (estado === "CERRADO" && conVoz) hablar(`¡Listo! Somos ${s.personas}. En unos segundos empieza el sorteo.`, { prioridad: true });
     }
     ultimoEstado.current = estado;
     if (!funcion) return;
@@ -94,7 +94,7 @@ export default function Tv() {
     }
     if (funcion.reveladas.length > ultimasReveladas.current && conSonido) sonidos.fija(funcion.reveladas.at(-1) === 1);
     if (funcion.etapa === "fin" && ultimoFoco.current !== "fin" && ultimasReveladas.current > 0 && conVoz) {
-      hablar("¡Felicidades! Puedes comprobar el resultado en la página.");
+      hablar("¡Felicidades a los ganadores! Y gracias a todos por participar.");
     }
     ultimoFoco.current = funcion.etapa === "fin" ? "fin" : f;
     ultimasReveladas.current = funcion.reveladas.length;
@@ -104,11 +104,11 @@ export default function Tv() {
   const msCierre = s?.cierreMs != null ? s.cierreMs - ahora : null;
   const msRonda = s?.rondaFaroMs != null ? s.rondaFaroMs - ahora : null;
 
-  let xenoDice = tema.saludo || "¡Hola, terrícola!";
+  let xenoDice = tema.saludo || "¡Hola! Qué bueno verte";
   let xenoAnimo = "flota";
   if (!s) xenoDice = "Muy pronto, el próximo sorteo";
   else if (estado === "ACTIVO") xenoDice = bienvenida ? `¡Hola, ${bienvenida.nombre}!` : "Escanea y entra gratis";
-  else if (estado === "CERRADO") xenoDice = "Esperando la señal del faro…";
+  else if (estado === "CERRADO") xenoDice = "¡Ya casi! En unos segundos empieza el sorteo";
   else if (enFuncion) { xenoDice = "¡Atentos!"; xenoAnimo = "habla"; }
   else if (funcion?.etapa === "fin") { xenoDice = "¡Felicidades!"; xenoAnimo = "celebra"; }
   if (bienvenida) xenoAnimo = "saluda";
@@ -139,9 +139,9 @@ export default function Tv() {
   } else if (estado === "CERRADO") {
     encima = (
       <div className="tv-grande">
-        <span className="tv-etq">Lista sellada · {plural(s.personas, "persona", "personas")}</span>
+        <span className="tv-etq">Ya somos {plural(s.personas, "persona", "personas")} · el sorteo empieza en</span>
         <span className="tv-cifra iris-txt">{msRonda != null && msRonda > 0 ? restante(msRonda) : "¡Ya!"}</span>
-        <span className="tv-sub">El azar lo pone un faro público que nadie conoce antes</span>
+        <span className="tv-sub">Nadie, ni nosotros, sabe antes quién va a ganar</span>
       </div>
     );
   } else if (funcion?.etapa === "espera") {
