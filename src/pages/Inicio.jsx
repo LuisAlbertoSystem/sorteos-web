@@ -8,6 +8,9 @@ import { Medidor, Esqueleto, CuentaArriba } from "../components/ui";
 import { Pie } from "../components/Barra";
 import { monto, numeroTxt, fecha } from "../lib/format";
 import { useSesion } from "../lib/hooks";
+import { useEnVivo } from "../lib/envivo";
+import { temaVigente } from "../lib/temas";
+import Xeno from "../components/Xeno";
 
 const BOLAS = [
   { n: "07", c: "#ff4d9d", top: "2%", left: "6%", d: "0s" },
@@ -27,6 +30,8 @@ const PASOS = [
 function Inicio() {
   const { logueado } = useSesion();
   const [sorteos, setSorteos] = useState(null);
+  const enVivo = useEnVivo(15000);
+  const tema = temaVigente(enVivo);
 
   useEffect(() => {
     api.get("/sorteos").then((r) => setSorteos(r.data)).catch(() => setSorteos([]));
@@ -39,12 +44,25 @@ function Inicio() {
   const destacado = [...activos].sort((a, b) => (b.vendidos + b.reservados) / b.totalNumeros - (a.vendidos + a.reservados) / a.totalNumeros)[0];
   const otros = activos.filter((s) => s.id !== destacado?.id);
   const abiertos = activos.filter((s) => s.estado === "ACTIVO");
-  const desde = abiertos.length ? Math.min(...abiertos.map((s) => Number(s.precioPorNumero))) : null;
+  const dePago = abiertos.filter((s) => s.acceso !== "GRATIS");
+  const desde = dePago.length ? Math.min(...dePago.map((s) => Number(s.precioPorNumero))) : null;
+  const antena = enVivo?.sorteoEnAntena ? lista.find((s) => s.id === enVivo.sorteoEnAntena) : null;
   const libres = abiertos.reduce((a, s) => a + (s.disponibles ?? 0), 0);
 
   return (
     <>
       <main className="marco">
+        {antena && antena.estado !== "CANCELADO" && (
+          <Link to={`/sorteos/${antena.id}/en-vivo`} className="panel en-vivo-ahora">
+            <Xeno size={64} animo="saluda" atuendo={tema.atuendo} />
+            <span className="pila" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+              <span className="etq" style={{ color: "var(--pink)" }}><span className="punto-vivo" /> En vivo ahora{antena.acceso === "GRATIS" ? " · gratis" : ""}</span>
+              <strong className="en-vivo-titulo">{antena.titulo}</strong>
+              {antena.premio && <span className="suave" style={{ fontSize: 14 }}>{antena.premio}</span>}
+            </span>
+            <span className="btn btn-senal">{antena.estado === "ACTIVO" && antena.acceso === "GRATIS" ? "Entrar gratis" : "Ver en vivo"} <ArrowRight size={16} /></span>
+          </Link>
+        )}
         <section className="hero">
           <div className="hero-texto entrar">
             <span className="pill"><Sparkles size={15} color="#ffb020" /> Sorteos en vivo · pagas con Yape o Plin</span>

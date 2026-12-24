@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import EntrarGratis from "../components/sala/EntrarGratis";
+import { useSala } from "../lib/useSala";
+import { useEnVivo } from "../lib/envivo";
+import { temaVigente } from "../lib/temas";
+import { participacion, suscribirParticipacion } from "../lib/invitado";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Eye, RotateCcw, ShieldCheck, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 import api from "../api/axios";
@@ -6,24 +11,10 @@ import Escenario from "../components/sala/Escenario";
 import Reacciones from "../components/sala/Reacciones";
 import Compartir from "../components/sala/Compartir";
 import { Aviso, Esqueleto } from "../components/ui";
-import { duracionFuncion, estadoFuncion, ordinal, porcentaje, probabilidad } from "../lib/lluvia";
+import { ordinal, porcentaje, probabilidad } from "../lib/lluvia";
 import { activarSonido, sonidoActivo, sonidos, suscribirSonido } from "../lib/sonido";
-import { mensajeError, numeroTxt, plural, restante } from "../lib/format";
-import { useAhora, useSesion, useSondeo } from "../lib/hooks";
-
-/** Identificador al azar de esta pestaña: solo sirve para contar cuántos miran. */
-function visitante() {
-  try {
-    let v = sessionStorage.getItem("lz-visitante");
-    if (!v) {
-      v = crypto.randomUUID();
-      sessionStorage.setItem("lz-visitante", v);
-    }
-    return v;
-  } catch {
-    return undefined;
-  }
-}
+import { numeroTxt, plural, restante } from "../lib/format";
+import { useSesion, useSondeo } from "../lib/hooks";
 
 /**
  * Sala en vivo. Todo lo que se ve sale del estado público del servidor: la pantalla no calcula
@@ -33,47 +24,16 @@ function visitante() {
 export default function Sala() {
   const { id } = useParams();
   const { logueado } = useSesion();
-  const [v] = useState(visitante);
-  const [s, setS] = useState(null);
-  const [error, setError] = useState("");
-  const [conexion, setConexion] = useState("ok");
+  const enVivo = useEnVivo(10000);
+  const enAntena = enVivo?.sorteoEnAntena != null && String(enVivo.sorteoEnAntena) === String(id);
+  const tema = temaVigente(enVivo);
+  const { s, error, conexion, ahora, estado, resultados, premios, suplentes, funcion, enFuncion, inicio, repetir, repitiendo } =
+    useSala(id, { repetirDesdeMs: enAntena ? enVivo?.repetirDesdeMs : null });
   const [vendidos, setVendidos] = useState([]);
   const [misNumeros, setMisNumeros] = useState([]);
-  const [repeticion, setRepeticion] = useState(null);
   const sonido = useSyncExternalStore(suscribirSonido, sonidoActivo);
-  const local = useAhora(250);
-
-  const cargar = useCallback(
-    () =>
-      api
-        .get(`/sorteos/${id}/sala`, { params: { v } })
-        .then(({ data }) => {
-          setS({ ...data, desfase: data.ahoraMs - Date.now() });
-          setConexion("ok");
-        })
-        .catch((e) => {
-          setConexion("reintentando");
-          setError((prev) => prev || (e?.response?.status === 404 ? mensajeError(e, "No encontramos este sorteo") : ""));
-        }),
-    [id, v]
-  );
-  useEffect(() => { cargar(); }, [cargar]);
-
-  const estado = s?.estado;
-  const ahora = local + (s?.desfase || 0);
-  const inicio = repeticion ?? s?.inicioFuncionMs ?? null;
-  const resultados = useMemo(() => s?.resultados ?? [], [s]);
-  const premios = Math.min(s?.cantidadGanadores || 1, resultados.length || s?.cantidadGanadores || 1);
-  const suplentes = Math.max(0, resultados.length - premios);
-  // Un sorteo terminado sin instante de función (manual o anterior a la sala) se ve ya revelado
-  const funcion = estado === "FINALIZADO" && resultados.length
-    ? estadoFuncion(inicio == null ? duracionFuncion(premios, suplentes) : ahora - inicio, premios, suplentes)
-    : null;
-  const enFuncion = funcion && funcion.etapa !== "fin";
-
-  // Leemos la sala más seguido cuando está por pasar algo
-  const cada = estado === "CERRADO" ? 1500 : enFuncion ? 3000 : estado === "ACTIVO" ? 5000 : 8000;
-  useSondeo(cargar, cada, Boolean(s) && estado !== "CANCELADO");
+  const gratis = s?.acceso === "GRATIS";
+  const yo = useSyncExternalStore(suscribirParticipacion, () => participacion(id));
 
   // Antes del cierre no hay nombres: la lluvia es de los números ya vendidos
   const cargarMapa = useCallback(() => {
@@ -83,8 +43,8 @@ export default function Sala() {
       setVendidos(lista);
     }).catch(() => {});
   }, [id]);
-  useEffect(() => { if (estado === "ACTIVO") cargarMapa(); }, [estado, cargarMapa]);
-  useSondeo(cargarMapa, 10000, estado === "ACTIVO");
+  useEffect(() => { if (estado === "ACTIVO" && !gratis) cargarMapa(); }, [estado, gratis, cargarMapa]);
+  useSondeo(cargarMapa, 10000, estado === "ACTIVO" && !gratis);
 
   useEffect(() => {
     if (!logueado) return;
@@ -92,12 +52,12 @@ export default function Sala() {
       .then((r) => setMisNumeros(r.data.filter((b) => String(b.sorteoId) === String(id) && b.estado === "VENDIDO").map((b) => b.numero)))
       .catch(() => {});
   }, [id, logueado, estado]);
-  const mios = useMemo(() => new Set(misNumeros), [misNumeros]);
+  const mios = useMemo(() => new Set(yo ? [...misNumeros, yo.numero] : misNumeros), [misNumeros, yo]);
 
   const total = s?.totalNumeros || 1;
   const personas = useMemo(() => {
     if (!s) return [];
-    if (s.estado === "ACTIVO") return vendidos.map((n) => ({ nombre: numeroTxt(n, s.totalNumeros), numeros: 1 }));
+    if (s.estado === "ACTIVO" && s.acceso !== "GRATIS") return vendidos.map((n) => ({ nombre: numeroTxt(n, s.totalNumeros), numeros: 1 }));
     return s.gotas;
   }, [s, vendidos]);
 
@@ -132,7 +92,16 @@ export default function Sala() {
   const reveladoHasta = funcion ? (funcion.etapa === "fin" ? Infinity : funcion.reveladas.length) : 0;
 
   let encima = null;
-  if (estado === "ACTIVO") {
+  if (estado === "ACTIVO" && gratis) {
+    const msCierre = s.cierreMs != null ? s.cierreMs - ahora : null;
+    encima = (
+      <Grande
+        arriba={msCierre != null && msCierre > 0 ? `Se cierra en ${restante(msCierre)}` : "Inscripciones abiertas"}
+        cifra={plural(s.personas, "persona", "personas")}
+        abajo={`Cuando se cierre la lista, aquí caerán los nombres y se ${s.cantidadGanadores === 1 ? "revelará el ganador" : `revelarán los ${s.cantidadGanadores} premios`} en vivo.`}
+      />
+    );
+  } else if (estado === "ACTIVO") {
     encima = (
       <Grande
         arriba="Ventas abiertas"
@@ -157,7 +126,7 @@ export default function Sala() {
   return (
     <main className="marco pagina">
       <div className="fila-sep" style={{ marginBottom: 16 }}>
-        <Link to={`/sorteos/${id}`} className="btn btn-chico btn-fantasma"><ArrowLeft size={15} /> Ver el sorteo</Link>
+        <Link to={gratis ? "/" : `/sorteos/${id}`} className="btn btn-chico btn-fantasma"><ArrowLeft size={15} /> {gratis ? "Inicio" : "Ver el sorteo"}</Link>
         <button className="btn btn-chico" aria-pressed={sonido} onClick={() => { activarSonido(!sonido); if (!sonido) sonidos.desbloquear(); }}>
           {sonido ? <Volume2 size={15} /> : <VolumeX size={15} />} {sonido ? "Sonido activado" : "Activar sonido"}
         </button>
@@ -165,7 +134,10 @@ export default function Sala() {
 
       <div className="cabeza" style={{ marginTop: 0 }}>
         <div>
-          <span className="etq">{lluvia ? "Lluvia de nombres · en vivo" : "Sorteo en vivo"}</span>
+          <span className="etq">
+            {lluvia ? "Lluvia de nombres · en vivo" : "Sorteo en vivo"}
+            {gratis && <> · gratis · código <span className="mono" style={{ color: "var(--ink)" }}>{s.codigo}</span></>}
+          </span>
           <h1 style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>{s.titulo}</h1>
           <p className="fila" style={{ gap: 14, flexWrap: "wrap", marginTop: 8, fontSize: 14 }}>
             {s.premio && <span className="fila" style={{ gap: 6 }}><Trophy size={15} color="var(--amber)" /> {s.premio}</span>}
@@ -175,6 +147,20 @@ export default function Sala() {
           </p>
         </div>
       </div>
+
+      {enAntena && (enVivo.pausa || enVivo.emergencia) && (
+        <div className="aviso-vivo" role="status">
+          {enVivo.emergencia
+            ? "Pausa técnica. El resultado no cambia: cuando volvamos, verás exactamente el mismo."
+            : enVivo.mensajePausa || "Volvemos en un momento."}
+        </div>
+      )}
+
+      {gratis && (estado === "ACTIVO" || yo) && (
+        <div style={{ marginBottom: 18 }}>
+          <EntrarGratis sala={s} tema={tema} abierta={estado === "ACTIVO"} />
+        </div>
+      )}
 
       <div className="sala">
         <div className="pila-g">
@@ -190,11 +176,11 @@ export default function Sala() {
           />
           {funcion?.etapa === "fin" && (
             <div className="fila" style={{ gap: 10, flexWrap: "wrap" }}>
-              <button className="btn" onClick={() => setRepeticion(ahora + 1500)}><RotateCcw size={15} /> Ver de nuevo</button>
+              <button className="btn" onClick={repetir}><RotateCcw size={15} /> Ver de nuevo</button>
               <Link to={`/sorteos/${id}/verificar`} className="btn btn-senal"><ShieldCheck size={16} /> Verificar el resultado</Link>
             </div>
           )}
-          {repeticion !== null && enFuncion && <p className="tenue" style={{ fontSize: 13 }}>Repetición: es el mismo resultado, mostrado otra vez.</p>}
+          {repitiendo && enFuncion && <p className="tenue" style={{ fontSize: 13 }}>Repetición: es el mismo resultado, mostrado otra vez.</p>}
           <Reacciones sorteoId={id} recientes={s.reacciones} />
         </div>
 
@@ -212,7 +198,7 @@ export default function Sala() {
             </div>
           )}
 
-          {estado === "ACTIVO" && (
+          {estado === "ACTIVO" && !gratis && (
             <Link to={`/sorteos/${id}`} className="btn btn-senal btn-grande btn-bloque">Elegir mis números</Link>
           )}
 
@@ -251,7 +237,7 @@ export default function Sala() {
 
           <div className="panel panel-p pila" style={{ gap: 12 }}>
             <h2 style={{ fontSize: 18 }}>Invita a tu gente</h2>
-            <Compartir titulo={s.titulo} />
+            <Compartir titulo={s.titulo} url={gratis ? `${window.location.origin}/j/${s.codigo}` : undefined} />
           </div>
         </aside>
       </div>

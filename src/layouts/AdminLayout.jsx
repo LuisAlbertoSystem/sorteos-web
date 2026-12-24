@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Ticket, Inbox, Users, Settings, HandCoins, LogOut, ArrowUpRight } from "lucide-react";
+import { LayoutDashboard, Radio, Ticket, Inbox, Users, Settings, HandCoins, LogOut, ArrowUpRight } from "lucide-react";
 import api from "../api/axios";
 import Marca from "../components/Marca";
 import { cerrarSesion, getCorreo } from "../lib/sesion";
@@ -8,6 +8,7 @@ import { useSondeo } from "../lib/hooks";
 
 const ITEMS = [
   { to: "/admin", label: "Resumen", icon: LayoutDashboard, end: true },
+  { to: "/admin/en-vivo", label: "En vivo", icon: Radio },
   { to: "/admin/pagos", label: "Pagos", icon: Inbox, cuenta: true },
   { to: "/admin/sorteos", label: "Sorteos", icon: Ticket },
   { to: "/admin/finanzas", label: "Finanzas", icon: HandCoins },

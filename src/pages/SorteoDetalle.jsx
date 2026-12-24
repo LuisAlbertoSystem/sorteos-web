@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Dices, Minus, Plus, Share2, ShieldCheck, Trophy, X, Grid3x3, Sparkles, Clock, CloudRain, Tv } from "lucide-react";
 import api, { archivoUrl } from "../api/axios";
 import Cumulo from "../components/Cumulo";
@@ -146,6 +146,9 @@ function SorteoDetalle() {
       </div>
     );
   }
+
+  // Una sala gratuita no tiene tablero ni pago: se entra con un alias en la sala en vivo
+  if (sorteo?.acceso === "GRATIS") return <Navigate to={`/sorteos/${sorteo.id}/en-vivo`} replace />;
 
   if (!sorteo || !mapa) {
     return (

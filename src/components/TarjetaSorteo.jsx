@@ -12,7 +12,7 @@ export function ImagenSorteo({ sorteo: s, tamArmadillo = 96 }) {
     <div className="tarjeta-img" style={imagen ? { backgroundImage: `url("${imagen}")` } : undefined}>
       {!imagen && <Armadillo size={tamArmadillo} />}
       <Estado estado={s.estado} texto={s.estado === "ACTIVO" ? "En vivo" : undefined} />
-      {s.estado !== "FINALIZADO" && <span className="precio-flotante">{monto(s.precioPorNumero)}</span>}
+      {s.estado !== "FINALIZADO" && <span className="precio-flotante">{s.acceso === "GRATIS" ? "Gratis" : monto(s.precioPorNumero)}</span>}
     </div>
   );
 }
@@ -21,7 +21,7 @@ export function ImagenSorteo({ sorteo: s, tamArmadillo = 96 }) {
 function TarjetaSorteo({ sorteo: s }) {
   const finalizado = s.estado === "FINALIZADO";
   return (
-    <Link to={`/sorteos/${s.id}`} className="panel tarjeta">
+    <Link to={s.acceso === "GRATIS" ? `/sorteos/${s.id}/en-vivo` : `/sorteos/${s.id}`} className="panel tarjeta">
       <ImagenSorteo sorteo={s} />
       <div className="tarjeta-cuerpo">
         <div>

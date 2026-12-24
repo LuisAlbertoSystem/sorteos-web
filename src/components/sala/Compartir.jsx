@@ -5,8 +5,8 @@ import { Check, Link2, MessageCircle, QrCode } from "lucide-react";
  * Compartir la sala: WhatsApp (lo más usado en el Perú), copiar el enlace y un QR para mostrar
  * en pantalla o imprimir. El QR se genera en el navegador, solo cuando se pide.
  */
-export default function Compartir({ titulo }) {
-  const url = window.location.href.split("#")[0];
+export default function Compartir({ titulo, url: urlDada }) {
+  const url = urlDada || window.location.href.split("#")[0];
   const [copiado, setCopiado] = useState(false);
   const [qr, setQr] = useState(null);
   const [verQr, setVerQr] = useState(false);

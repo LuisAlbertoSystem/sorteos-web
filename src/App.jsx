@@ -18,6 +18,10 @@ import AdminPagos from "./pages/admin/AdminPagos";
 import AdminUsuarios from "./pages/admin/AdminUsuarios";
 import AdminFinanzas from "./pages/admin/Finanzas";
 import AdminConfiguracion from "./pages/admin/AdminConfiguracion";
+import AdminEnVivo from "./pages/admin/AdminEnVivo";
+import Codigo from "./pages/Codigo";
+import Tv from "./pages/Tv";
+import Ambiente from "./components/Ambiente";
 
 const admin = (el) => <ProtectedRoute rolRequerido="ADMIN">{el}</ProtectedRoute>;
 const conSesion = (el) => <ProtectedRoute>{el}</ProtectedRoute>;
@@ -28,14 +32,18 @@ function App() {
 
   return (
     <>
-      <div className="orbs" aria-hidden="true"><span /><span /><span /></div>
-      {!pathname.startsWith("/admin") && <Barra />}
+      {!pathname.startsWith("/tv") && <Ambiente decoracion={!pathname.startsWith("/admin")} />}
+      {!pathname.startsWith("/admin") && !pathname.startsWith("/tv") && <Barra />}
       <Routes>
         <Route path="/" element={<Inicio />} />
         <Route path="/sorteos" element={<Navigate to="/" replace />} />
         <Route path="/sorteos/:id" element={<SorteoDetalle />} />
         <Route path="/sorteos/:id/verificar" element={<Verificar />} />
         <Route path="/sorteos/:id/en-vivo" element={<Sala />} />
+        <Route path="/j" element={<Codigo />} />
+        <Route path="/j/:codigo" element={<Codigo />} />
+        <Route path="/tv" element={<Tv />} />
+        <Route path="/tv/:id" element={<Tv />} />
         <Route path="/mis-numeros" element={conSesion(<MisNumeros />)} />
         <Route path="/mis-boletos" element={<Navigate to="/mis-numeros" replace />} />
         <Route path="/entrar" element={<Entrar />} />
@@ -48,6 +56,7 @@ function App() {
         <Route path="/como-funciona" element={<ComoFunciona />} />
 
         <Route path="/admin" element={admin(<Pulso />)} />
+        <Route path="/admin/en-vivo" element={admin(<AdminEnVivo />)} />
         <Route path="/admin/sorteos" element={admin(<AdminSorteos />)} />
         <Route path="/admin/pagos" element={admin(<AdminPagos />)} />
         <Route path="/admin/usuarios" element={admin(<AdminUsuarios />)} />

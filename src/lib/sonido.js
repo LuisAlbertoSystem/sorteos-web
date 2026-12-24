@@ -39,6 +39,8 @@ export const sonidos = {
     if (principal) [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tono(f, i * 0.08, 1.2, 0.07));
     else tono(783.99, 0, 0.5, 0.06);
   },
+  /** Alguien entró a la sala: un brillo corto y bajito. */
+  entra() { tono(880, 0, 0.18, 0.04); tono(1318.5, 0.07, 0.25, 0.035); },
   desbloquear() { audio(); },
 };
 
