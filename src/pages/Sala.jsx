@@ -1,41 +1,55 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Check, Eye, Gift, RotateCcw, Share2, ShieldCheck, Ticket, Users, Volume2, VolumeX } from "lucide-react";
+import api from "../api/axios";
+import Escenario from "../components/sala/Escenario";
+import Reacciones from "../components/sala/Reacciones";
 import EntrarGratis from "../components/sala/EntrarGratis";
+import Xeno from "../components/Xeno";
+import { Decoracion } from "../components/Ambiente";
+import { Aviso, Esqueleto } from "../components/ui";
 import { useSala } from "../lib/useSala";
 import { useEnVivo } from "../lib/envivo";
 import { temaVigente } from "../lib/temas";
 import { participacion, suscribirParticipacion } from "../lib/invitado";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Eye, RotateCcw, ShieldCheck, Trophy, Users, Volume2, VolumeX } from "lucide-react";
-import api from "../api/axios";
-import Escenario from "../components/sala/Escenario";
-import Reacciones from "../components/sala/Reacciones";
-import Compartir from "../components/sala/Compartir";
-import { Aviso, Esqueleto } from "../components/ui";
 import { ordinal, porcentaje, probabilidad } from "../lib/lluvia";
 import { activarSonido, sonidoActivo, sonidos, suscribirSonido } from "../lib/sonido";
-import { numeroTxt, plural, restante } from "../lib/format";
+import { numeroTxt, restante } from "../lib/format";
 import { useSesion, useSondeo } from "../lib/hooks";
 
+/** Color fijo por nombre, para la bolita de los avisos de «entró». */
+function colorDe(nombre) {
+  let h = 0;
+  for (const c of nombre || "") h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 80% 62%)`;
+}
+
 /**
- * Sala en vivo. Todo lo que se ve sale del estado público del servidor: la pantalla no calcula
- * ni sortea nada. Antes del cierre muestra los números vendidos y la probabilidad real; después,
- * la función sincronizada que reproduce el resultado ya publicado y verificable.
+ * Sala en vivo, a pantalla completa como un en vivo de TikTok: el escenario ocupa todo, los
+ * botones son íconos redondos a la derecha y abajo hay una sola acción. Todo sale del estado
+ * público del servidor: la pantalla no calcula ni sortea nada; la función solo muestra el
+ * resultado ya publicado y verificable.
  */
 export default function Sala() {
   const { id } = useParams();
+  const navegar = useNavigate();
   const { logueado } = useSesion();
   const enVivo = useEnVivo(10000);
   const enAntena = enVivo?.sorteoEnAntena != null && String(enVivo.sorteoEnAntena) === String(id);
   const tema = temaVigente(enVivo);
-  const { s, error, conexion, ahora, estado, resultados, premios, suplentes, funcion, enFuncion, inicio, repetir, repitiendo } =
+  const { s, error, conexion, ahora, estado, resultados, premios, funcion, enFuncion, inicio, repetir, repitiendo } =
     useSala(id, { repetirDesdeMs: enAntena ? enVivo?.repetirDesdeMs : null });
   const [vendidos, setVendidos] = useState([]);
   const [misNumeros, setMisNumeros] = useState([]);
+  const [copiado, setCopiado] = useState(false);
+  const [toques, setToques] = useState([]);
+  const ultimoToque = useRef({ t: 0, x: 0, y: 0 });
+  const idToque = useRef(0);
   const sonido = useSyncExternalStore(suscribirSonido, sonidoActivo);
   const gratis = s?.acceso === "GRATIS";
   const yo = useSyncExternalStore(suscribirParticipacion, () => participacion(id));
 
-  // Antes del cierre no hay nombres: la lluvia es de los números ya vendidos
+  // En una sala de pago, antes del cierre la lluvia es de los números vendidos (aún sin nombres)
   const cargarMapa = useCallback(() => {
     api.get(`/sorteos/${id}/mapa`).then(({ data }) => {
       const lista = [];
@@ -43,8 +57,8 @@ export default function Sala() {
       setVendidos(lista);
     }).catch(() => {});
   }, [id]);
-  useEffect(() => { if (estado === "ACTIVO" && !gratis) cargarMapa(); }, [estado, gratis, cargarMapa]);
-  useSondeo(cargarMapa, 10000, estado === "ACTIVO" && !gratis);
+  useEffect(() => { if (estado === "ACTIVO" && s?.acceso === "PAGADO") cargarMapa(); }, [estado, s?.acceso, cargarMapa]);
+  useSondeo(cargarMapa, 10000, estado === "ACTIVO" && s?.acceso === "PAGADO");
 
   useEffect(() => {
     if (!logueado) return;
@@ -54,7 +68,6 @@ export default function Sala() {
   }, [id, logueado, estado]);
   const mios = useMemo(() => new Set(yo ? [...misNumeros, yo.numero] : misNumeros), [misNumeros, yo]);
 
-  const total = s?.totalNumeros || 1;
   const personas = useMemo(() => {
     if (!s) return [];
     if (s.estado === "ACTIVO" && s.acceso !== "GRATIS") return vendidos.map((n) => ({ nombre: numeroTxt(n, s.totalNumeros), numeros: 1 }));
@@ -73,6 +86,24 @@ export default function Sala() {
     ultimasReveladas.current = funcion.reveladas.length;
   });
 
+  // Doble toque en cualquier parte del escenario: un corazón donde tocaste (y cuenta como reacción)
+  const alTocar = (e) => {
+    if (e.target.closest("button, a, input, form")) return;
+    const caja = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - caja.left;
+    const y = e.clientY - caja.top;
+    const previo = ultimoToque.current;
+    const ahoraT = performance.now();
+    ultimoToque.current = { t: ahoraT, x, y };
+    if (ahoraT - previo.t > 320 || Math.hypot(x - previo.x, y - previo.y) > 60) return;
+    ultimoToque.current = { t: 0, x: 0, y: 0 };
+    const nuevo = { id: ++idToque.current, x, y, giro: Math.round(Math.random() * 40 - 20) };
+    setToques((t) => [...t.slice(-6), nuevo]);
+    window.setTimeout(() => setToques((t) => t.filter((z) => z.id !== nuevo.id)), 900);
+    navigator.vibrate?.(20);
+    api.post(`/sorteos/${id}/sala/reaccion`, { tipo: "corazon" }).catch(() => {});
+  };
+
   if (error && !s) {
     return (
       <div className="marco pagina pila-g">
@@ -82,175 +113,145 @@ export default function Sala() {
     );
   }
   if (!s) {
-    return <div className="marco pagina pila-g"><Esqueleto alto={40} ancho="50%" /><Esqueleto alto={460} /></div>;
+    return <div className="vivo"><div className="vivo-columna"><Esqueleto alto="100%" /></div></div>;
   }
 
-  const lluvia = s.modalidad === "LLUVIA";
   const msRonda = s.rondaFaroMs != null ? s.rondaFaroMs - ahora : null;
+  const msCierre = s.cierreMs != null ? s.cierreMs - ahora : null;
   const misVendidos = mios.size;
   const chance = misVendidos ? probabilidad(misVendidos, Math.max(s.vendidos, misVendidos), s.cantidadGanadores) : 0;
-  const reveladoHasta = funcion ? (funcion.etapa === "fin" ? Infinity : funcion.reveladas.length) : 0;
+  const fin = funcion?.etapa === "fin";
+  const gane = fin && resultados.some((r) => r.posicion <= premios && mios.has(r.numero));
+  const enlace = gratis ? `${window.location.origin}/j/${s.codigo}` : window.location.href.split("#")[0];
 
-  let encima = null;
-  if (estado === "ACTIVO" && gratis) {
-    const msCierre = s.cierreMs != null ? s.cierreMs - ahora : null;
-    encima = (
-      <Grande
-        arriba={msCierre != null && msCierre > 0 ? `Se cierra en ${restante(msCierre)}` : "Inscripciones abiertas"}
-        cifra={plural(s.personas, "persona", "personas")}
-        abajo={`Cuando se cierre la lista, aquí caerán los nombres y se ${s.cantidadGanadores === 1 ? "revelará el ganador" : `revelarán los ${s.cantidadGanadores} premios`} en vivo.`}
-      />
-    );
-  } else if (estado === "ACTIVO") {
-    encima = (
-      <Grande
-        arriba="Ventas abiertas"
-        cifra={plural(s.vendidos, "número", "números")}
-        abajo={`Cuando se cierre la lista, aquí caerán los nombres y se ${s.cantidadGanadores === 1 ? "revelará el ganador" : `revelarán los ${s.cantidadGanadores} premios`} en vivo.`}
-      />
-    );
+  // Lo que se ve en el centro: una cifra grande y una etiqueta corta. Nada más.
+  let centro = null;
+  if (estado === "ACTIVO") {
+    centro = msCierre != null && msCierre > 0
+      ? <Centro etq="Se cierra en" cifra={restante(msCierre)} />
+      : <Centro etq={gratis ? "Entran" : "Vendidos"} cifra={gratis ? s.personas : s.vendidos} />;
   } else if (estado === "CERRADO") {
-    encima = msRonda != null && msRonda > 0 ? (
-      <Grande arriba={`Lista sellada · ${plural(s.personas, "persona", "personas")}`} cifra={restante(msRonda)} abajo={`El azar lo pone el faro público drand, ronda n.º ${s.rondaFaro}. Nadie lo conoce antes, ni nosotros.`} />
-    ) : (
-      <Grande arriba="Llegó la señal del faro" cifra="Calculando…" abajo="Con la fórmula pública, igual para todos" />
-    );
+    centro = <Centro etq="Lista sellada" cifra={msRonda != null && msRonda > 0 ? restante(msRonda) : "¡Ya!"} />;
   } else if (estado === "CANCELADO") {
-    encima = <Grande arriba="Sorteo cancelado" cifra="Sin función" abajo="Si pagaste, te devolveremos el dinero." />;
+    centro = <Centro etq="Sala cancelada" cifra="—" />;
   } else if (funcion?.etapa === "espera") {
-    encima = <Grande arriba="La función empieza en" cifra={String(Math.max(1, Math.ceil((inicio - ahora) / 1000)))} abajo="Todos la ven al mismo tiempo" />;
+    centro = <Centro etq="Empieza en" cifra={Math.max(1, Math.ceil((inicio - ahora) / 1000))} />;
   } else if (funcion?.etapa === "lluvia" && premios > 1) {
-    encima = <p className="pastilla-latido">Se revelan del {ordinal(premios)} al 1.er premio</p>;
+    centro = <p className="pastilla-latido">Del {ordinal(premios)} al 1.er premio</p>;
   }
 
+  const compartir = async () => {
+    const datos = { title: s.titulo, text: `Entra ${gratis ? "gratis " : ""}a «${s.titulo}» en vivo`, url: enlace };
+    try {
+      if (navigator.share) await navigator.share(datos);
+      else { await navigator.clipboard.writeText(enlace); setCopiado(true); window.setTimeout(() => setCopiado(false), 1800); }
+    } catch { /* la persona cerró el menú de compartir */ }
+  };
+
+  let xenoDice = null;
+  if (estado === "ACTIVO" && gratis && !yo) xenoDice = tema.saludo ? `${tema.saludo} Entra gratis` : "¡Entra gratis!";
+  else if (estado === "ACTIVO" && yo) xenoDice = "¡Ya estás! No cierres";
+  else if (estado === "CERRADO") xenoDice = "Esperando el faro…";
+  else if (gane) xenoDice = "¡GANASTE!";
+
   return (
-    <main className="marco pagina">
-      <div className="fila-sep" style={{ marginBottom: 16 }}>
-        <Link to={gratis ? "/" : `/sorteos/${id}`} className="btn btn-chico btn-fantasma"><ArrowLeft size={15} /> {gratis ? "Inicio" : "Ver el sorteo"}</Link>
-        <button className="btn btn-chico" aria-pressed={sonido} onClick={() => { activarSonido(!sonido); if (!sonido) sonidos.desbloquear(); }}>
-          {sonido ? <Volume2 size={15} /> : <VolumeX size={15} />} {sonido ? "Sonido activado" : "Activar sonido"}
-        </button>
-      </div>
+    <div className="vivo">
+      <div className={`vivo-columna ${gane ? "gane" : ""}`} onPointerUp={alTocar}>
+        {toques.map((t) => (
+          <span key={t.id} className="vivo-toque" style={{ left: t.x, top: t.y, "--giro": `${t.giro}deg` }} aria-hidden="true">💜</span>
+        ))}
+        {tema.decor && <Decoracion tipo={tema.decor} cuantas={14} />}
+        <Escenario
+          personas={personas}
+          funcion={funcion}
+          resultados={resultados}
+          premios={premios}
+          total={s.totalNumeros || 1}
+          mios={mios}
+          apagado={estado === "CERRADO" || estado === "CANCELADO"}
+          encima={centro}
+        />
 
-      <div className="cabeza" style={{ marginTop: 0 }}>
-        <div>
-          <span className="etq">
-            {lluvia ? "Lluvia de nombres · en vivo" : "Sorteo en vivo"}
-            {gratis && <> · gratis · código <span className="mono" style={{ color: "var(--ink)" }}>{s.codigo}</span></>}
-          </span>
-          <h1 style={{ fontSize: "clamp(28px,3.6vw,44px)" }}>{s.titulo}</h1>
-          <p className="fila" style={{ gap: 14, flexWrap: "wrap", marginTop: 8, fontSize: 14 }}>
-            {s.premio && <span className="fila" style={{ gap: 6 }}><Trophy size={15} color="var(--amber)" /> {s.premio}</span>}
-            {estado !== "ACTIVO" && <span className="fila mono" style={{ gap: 6 }}><Users size={15} /> {plural(s.personas, "participante", "participantes")}</span>}
-            <span className="fila mono" style={{ gap: 6 }}><Eye size={15} /> {s.espectadores} mirando</span>
-            {conexion !== "ok" && <span style={{ color: "var(--red)" }}>Reconectando…</span>}
-          </p>
-        </div>
-      </div>
+        {/* Arriba: volver, «en vivo» y lo esencial del sorteo */}
+        <header className="vivo-arriba">
+          <div className="vivo-fila">
+            <button className="vivo-redondo" onClick={() => (window.history.length > 1 ? navegar(-1) : navegar("/"))} aria-label="Volver"><ArrowLeft size={19} /></button>
+            <span className={`vivo-chip ${estado === "ACTIVO" || estado === "CERRADO" || enFuncion ? "vivo-rojo" : ""}`}>
+              {estado === "FINALIZADO" && !enFuncion ? "Resultado" : "En vivo"}
+            </span>
+            <span className="vivo-dato"><Eye size={14} /> {s.espectadores}</span>
+            {/* key: cuando sube la cifra, la pastilla late una vez */}
+            <span key={gratis || estado !== "ACTIVO" ? s.personas : s.vendidos} className="vivo-dato late"><Users size={14} /> {gratis || estado !== "ACTIVO" ? s.personas : s.vendidos}</span>
+            {conexion !== "ok" && <span className="vivo-dato vivo-alerta">Reconectando…</span>}
+          </div>
+          <h1 className="vivo-titulo">{s.titulo}</h1>
+          {s.premio && <p className="vivo-premio"><Gift size={15} /> {s.premio}</p>}
+        </header>
 
-      {enAntena && (enVivo.pausa || enVivo.emergencia) && (
-        <div className="aviso-vivo" role="status">
-          {enVivo.emergencia
-            ? "Pausa técnica. El resultado no cambia: cuando volvamos, verás exactamente el mismo."
-            : enVivo.mensajePausa || "Volvemos en un momento."}
-        </div>
-      )}
-
-      {gratis && (estado === "ACTIVO" || yo) && (
-        <div style={{ marginBottom: 18 }}>
-          <EntrarGratis sala={s} tema={tema} abierta={estado === "ACTIVO"} />
-        </div>
-      )}
-
-      <div className="sala">
-        <div className="pila-g">
-          <Escenario
-            personas={personas}
-            funcion={funcion}
-            resultados={resultados}
-            premios={premios}
-            total={total}
-            mios={mios}
-            apagado={estado === "CERRADO" || estado === "CANCELADO"}
-            encima={encima}
-          />
-          {funcion?.etapa === "fin" && (
-            <div className="fila" style={{ gap: 10, flexWrap: "wrap" }}>
-              <button className="btn" onClick={repetir}><RotateCcw size={15} /> Ver de nuevo</button>
-              <Link to={`/sorteos/${id}/verificar`} className="btn btn-senal"><ShieldCheck size={16} /> Verificar el resultado</Link>
-            </div>
-          )}
-          {repitiendo && enFuncion && <p className="tenue" style={{ fontSize: 13 }}>Repetición: es el mismo resultado, mostrado otra vez.</p>}
+        {/* Derecha: íconos redondos, como en TikTok */}
+        <nav className="vivo-riel" aria-label="Acciones">
           <Reacciones sorteoId={id} recientes={s.reacciones} />
-        </div>
+          <button className="vivo-boton" onClick={compartir} aria-label="Compartir">
+            <span className="vivo-boton-circulo">{copiado ? <Check size={22} /> : <Share2 size={21} />}</span>
+            <span className="vivo-boton-etq">{copiado ? "Copiado" : "Invitar"}</span>
+          </button>
+          <button className="vivo-boton" aria-pressed={sonido} onClick={() => { activarSonido(!sonido); if (!sonido) sonidos.desbloquear(); }} aria-label={sonido ? "Silenciar" : "Activar sonido"}>
+            <span className="vivo-boton-circulo">{sonido ? <Volume2 size={21} /> : <VolumeX size={21} />}</span>
+            <span className="vivo-boton-etq">{sonido ? "Sonido" : "Silencio"}</span>
+          </button>
+          {fin && (
+            <button className="vivo-boton" onClick={repetir} aria-label="Ver de nuevo">
+              <span className="vivo-boton-circulo"><RotateCcw size={21} /></span>
+              <span className="vivo-boton-etq">Otra vez</span>
+            </button>
+          )}
+          {estado === "FINALIZADO" && (
+            <Link className="vivo-boton" to={`/sorteos/${id}/verificar`} aria-label="Verificar el resultado">
+              <span className="vivo-boton-circulo verde"><ShieldCheck size={21} /></span>
+              <span className="vivo-boton-etq">Verificar</span>
+            </Link>
+          )}
+        </nav>
 
-        <aside className="pila-g">
-          {misVendidos > 0 && (
-            <div className="panel panel-p pila" style={{ gap: 6 }}>
-              <span className="etq">Tu participación</span>
-              <p style={{ color: "var(--ink)", fontSize: 16 }}>Tienes {plural(misVendidos, "número", "números")} en {lluvia ? "la lluvia" : "el sorteo"}</p>
-              {estado !== "FINALIZADO" && (
-                <p style={{ fontSize: 14 }}>
-                  Probabilidad de ganar {s.cantidadGanadores > 1 ? "al menos un premio" : "el premio"}
-                  {estado === "ACTIVO" ? ", con lo vendido ahora" : ""}: <strong className="mono" style={{ color: "var(--ink)" }}>{porcentaje(chance)}</strong>
-                </p>
-              )}
-            </div>
+        {/* Abajo: quién va entrando y una sola acción */}
+        <footer className="vivo-abajo">
+          {estado === "ACTIVO" && s.nuevos?.length > 0 && (
+            <ul className="vivo-entradas" aria-label="Últimos en entrar">
+              {s.nuevos.slice(0, 3).reverse().map((n) => (
+                <li key={n.id}>
+                  <span className="vivo-bolita" style={{ background: colorDe(n.nombre) }} aria-hidden="true">{n.nombre.slice(0, 1).toUpperCase()}</span>
+                  <strong>{n.nombre}</strong> <span>entró ✨</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {repitiendo && enFuncion && <p className="vivo-nota">Repetición del mismo resultado</p>}
+          {enAntena && (enVivo.pausa || enVivo.emergencia) && (
+            <p className="vivo-nota ambar" role="status">{enVivo.emergencia ? "Pausa técnica · el resultado no cambia" : enVivo.mensajePausa || "Volvemos en un momento"}</p>
           )}
 
-          {estado === "ACTIVO" && !gratis && (
-            <Link to={`/sorteos/${id}`} className="btn btn-senal btn-grande btn-bloque">Elegir mis números</Link>
-          )}
-
-          <div className="panel panel-p pila" style={{ gap: 10 }}>
-            <h2 style={{ fontSize: 18 }}>{s.cantidadGanadores === 1 ? "Premio" : "Premios"}</h2>
-            <ol className="lista-premios">
-              {Array.from({ length: s.cantidadGanadores }, (_, i) => i + 1).map((pos) => {
-                const visible = funcion && (funcion.etapa === "fin" || funcion.reveladas.includes(pos));
-                const r = visible ? resultados.find((x) => x.posicion === pos) : null;
-                return (
-                  <li key={pos}>
-                    <span className="tenue">{ordinal(pos)} premio</span>
-                    <span className={`fuerte ${r && mios.has(r.numero) ? "mio" : ""}`}>{r ? r.nombre : "—"}</span>
-                  </li>
-                );
-              })}
-            </ol>
-            {s.suplentes > 0 && (
-              <p className="tenue" style={{ fontSize: 13 }}>
-                Más {plural(s.suplentes, "suplente", "suplentes")} del mismo sorteo, por si un premio no se entrega.
-                {reveladoHasta === Infinity && suplentes > 0 && " Ya están en el escenario."}
-              </p>
+          <div className="vivo-accion">
+            {xenoDice && <Xeno size={56} animo={gane ? "celebra" : estado === "ACTIVO" && !yo ? "saluda" : "flota"} atuendo={tema.atuendo} dice={xenoDice} className="vivo-xeno" />}
+            {gratis ? (
+              <EntrarGratis sala={s} abierta={estado === "ACTIVO"} />
+            ) : estado === "ACTIVO" ? (
+              <Link to={`/sorteos/${id}`} className="vivo-entrar-btn ancho"><Ticket size={18} /> Elegir mis números</Link>
+            ) : null}
+            {!gratis && misVendidos > 0 && estado !== "FINALIZADO" && (
+              <p className="vivo-nota">Tienes {misVendidos} · {porcentaje(chance)} de ganar</p>
             )}
           </div>
-
-          <div className="panel panel-p pila" style={{ gap: 8 }}>
-            <h2 style={{ fontSize: 18 }}>Cómo se decide</h2>
-            <p style={{ fontSize: 14 }}>
-              El resultado se calcula con la lista sellada y una señal pública del faro drand que nadie conoce antes. La animación
-              solo lo muestra: va directo a cada ganador{premios > 1 ? `, del ${ordinal(premios)} al 1.er premio` : ""}, sin «casi ganas».
-            </p>
-            <Link to={`/sorteos/${id}/verificar`} className="fila" style={{ gap: 6, fontSize: 14, color: "var(--cyan)" }}>
-              <ShieldCheck size={15} /> Compruébalo tú mismo
-            </Link>
-          </div>
-
-          <div className="panel panel-p pila" style={{ gap: 12 }}>
-            <h2 style={{ fontSize: 18 }}>Invita a tu gente</h2>
-            <Compartir titulo={s.titulo} url={gratis ? `${window.location.origin}/j/${s.codigo}` : undefined} />
-          </div>
-        </aside>
+        </footer>
       </div>
-    </main>
+    </div>
   );
 }
 
-function Grande({ arriba, cifra, abajo }) {
+function Centro({ etq, cifra }) {
   return (
-    <div className="grande-sala">
-      <span className="etq" style={{ color: "var(--cyan)" }}>{arriba}</span>
-      <span className="cifra iris-txt" style={{ fontSize: "clamp(36px,7vw,60px)" }}>{cifra}</span>
-      {abajo && <p style={{ maxWidth: "36ch", fontSize: 14 }}>{abajo}</p>}
+    <div className="vivo-centro">
+      <span className="vivo-centro-etq">{etq}</span>
+      <span className="vivo-centro-cifra iris-txt">{cifra}</span>
     </div>
   );
 }

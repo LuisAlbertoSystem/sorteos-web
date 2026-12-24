@@ -749,7 +749,7 @@ a.metrica:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   animation: aparecer 0.5s var(--ease) both;
 }
-.podio-fila.primero { background: var(--grad); background-size: 200% 200%; animation: aparecer 0.5s var(--ease) both, brillar 6s linear infinite; border-color: transparent; color: #fff; }
+.podio-fila.primero { background: linear-gradient(90deg, #ff4d9d, #8b5cf6, #22d3ee, #8b5cf6, #ff4d9d); background-size: 200% 100%; animation: aparecer 0.5s var(--ease) both, brillar 6s linear infinite; border-color: transparent; color: #fff; }
 .podio-fila.mio { box-shadow: 0 0 0 2px var(--green); }
 .podio-fila.suplentes { font-size: 13px; color: var(--ink-2); display: block; }
 .podio-pos { font-size: 12px; font-weight: 700; color: var(--ink-3); flex: none; }
@@ -828,14 +828,14 @@ html[data-tema="halloween"] .planeta { background: radial-gradient(circle at 32%
 .decor { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: -1; }
 .decor span {
   position: absolute; top: -24px; color: rgba(255, 255, 255, 0.7); text-shadow: 0 0 8px rgba(159, 245, 255, 0.6);
-  animation: caer linear infinite; will-change: transform;
+  animation: caer-decor linear infinite; will-change: transform;
 }
 .decor-corazones span { color: rgba(255, 77, 157, 0.7); }
 .decor-confeti span { color: rgba(239, 68, 68, 0.75); }
 .decor-confeti span:nth-child(2n) { color: rgba(255, 255, 255, 0.75); }
 .decor-chispas span { color: rgba(255, 176, 32, 0.8); }
 .decor-petalos span { color: rgba(255, 150, 200, 0.75); }
-@keyframes caer {
+@keyframes caer-decor {
   from { transform: translate3d(0, 0, 0) rotate(0deg); }
   to { transform: translate3d(30px, 110vh, 0) rotate(var(--giro, 180deg)); }
 }
@@ -927,7 +927,7 @@ html.ligero .planeta { box-shadow: none; }
   background: conic-gradient(from 0deg, rgba(255, 77, 157, 0.18), rgba(139, 92, 246, 0.05), rgba(34, 211, 238, 0.18), rgba(255, 77, 157, 0.18));
   filter: blur(40px); animation: girar 40s linear infinite;
 }
-@keyframes girar { to { transform: rotate(360deg); } }
+/* girar: definida arriba */
 .tv-lienzo .decor { position: absolute; z-index: 0; }
 .tv-lienzo .decor span { font-size: 1.4cqh !important; animation-name: caer-tv; }
 @keyframes caer-tv { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(4cqw, 105cqh, 0) rotate(var(--giro, 180deg)); } }
@@ -1004,3 +1004,161 @@ html.ligero .planeta { box-shadow: none; }
   .en-vivo-ahora { flex-wrap: wrap; gap: 10px 12px; }
   .en-vivo-ahora .btn { width: 100%; justify-content: center; }
 }
+
+/* ==========================================================================
+   Sala en vivo a pantalla completa (como un en vivo de TikTok)
+   ========================================================================== */
+.vivo { position: fixed; inset: 0; display: grid; place-items: center; z-index: 1; }
+.vivo-columna {
+  position: relative; width: min(100vw, 480px); height: 100dvh; overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 70% at 50% 0%, #2a1b6e 0%, #0d0b2a 50%, #050512 100%);
+}
+@media (min-width: 560px) { .vivo-columna { height: min(100dvh - 32px, 900px); border-radius: 28px; box-shadow: 0 30px 90px -20px rgba(139, 92, 246, 0.55); border: 1px solid var(--line); } }
+.vivo-columna.gane { box-shadow: 0 0 0 3px var(--green), 0 30px 90px -20px rgba(52, 211, 153, 0.6); }
+
+/* El escenario es el «video»: ocupa todo */
+.vivo-columna .decor { position: absolute; z-index: 2; }
+.vivo .escenario { position: absolute; inset: 0; height: 100%; min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.vivo .escenario-nota { display: none; }
+.vivo .escenario-encima { padding-bottom: 18%; }
+.vivo .foco { inset: 24% 64px auto 0; }
+.vivo .foco-nombre { font-size: clamp(34px, 11vw, 56px); max-width: calc(100vw - 90px); }
+.vivo .podio { left: 12px; right: 74px; bottom: calc(108px + env(safe-area-inset-bottom)); top: auto; }
+.vivo .podio-fila { padding: 10px 14px; }
+.vivo .podio-nombre { font-size: 16px; }
+.vivo .lluvia { right: 76px; overflow: hidden; }
+.vivo .gota { animation-name: caer-vivo; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@keyframes caer-vivo { from { transform: translateY(-48px); } to { transform: translateY(100dvh); } }
+
+.vivo-centro { display: grid; justify-items: center; gap: 2px; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
+.vivo-centro-etq { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 255, 255, 0.8); }
+.vivo-centro-cifra { font-family: var(--f-display); font-weight: 800; font-size: clamp(64px, 22vw, 104px); line-height: 1; font-variant-numeric: tabular-nums; filter: drop-shadow(0 0 30px rgba(139, 92, 246, 0.6)); }
+
+/* Arriba */
+.vivo-arriba {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3; padding: calc(12px + env(safe-area-inset-top)) 14px 28px;
+  background: linear-gradient(to bottom, rgba(5, 5, 18, 0.85), rgba(5, 5, 18, 0));
+  display: grid; gap: 6px;
+}
+.vivo-fila { display: flex; align-items: center; gap: 8px; }
+.vivo-redondo {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; cursor: pointer;
+  border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; backdrop-filter: blur(10px);
+}
+.vivo-chip { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.16); color: #fff; }
+.vivo-chip.vivo-rojo { background: linear-gradient(135deg, #ff2d6f, #ff4d9d); box-shadow: 0 0 16px rgba(255, 45, 111, 0.6); }
+.vivo-dato { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: #fff; padding: 4px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-variant-numeric: tabular-nums; }
+.vivo-alerta { background: rgba(251, 113, 133, 0.85); }
+.vivo-titulo { font-size: 20px; font-weight: 800; color: #fff; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px; }
+.vivo-premio { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--amber); }
+
+/* Derecha: el riel de íconos */
+.vivo-riel { position: absolute; right: 10px; bottom: calc(112px + env(safe-area-inset-bottom)); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.vivo-boton { display: grid; justify-items: center; gap: 3px; background: none; border: 0; padding: 0; cursor: pointer; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.vivo-boton-circulo {
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.15s var(--ease);
+}
+.vivo-boton-circulo.emoji { font-size: 24px; }
+.vivo-boton-circulo.verde { background: rgba(52, 211, 153, 0.3); }
+.vivo-boton:active .vivo-boton-circulo { transform: scale(0.88); }
+.vivo-boton[aria-pressed="true"] .vivo-boton-circulo { background: rgba(34, 211, 238, 0.3); }
+.vivo-boton-etq { font-size: 11px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.vivo-burbujas { position: absolute; right: 4px; bottom: 100%; width: 56px; height: 320px; pointer-events: none; }
+.vivo-burbuja { position: absolute; bottom: 0; font-size: 30px; animation: subir-reaccion 2.3s var(--ease) both; }
+@keyframes subir-reaccion {
+  0% { opacity: 0; transform: translateY(0) scale(0.5); }
+  12% { opacity: 1; transform: translateY(-16px) scale(1.15) rotate(var(--giro)); }
+  100% { opacity: 0; transform: translateY(-300px) translateX(-18px) scale(0.9) rotate(calc(var(--giro) * -1)); }
+}
+
+/* Abajo */
+.vivo-abajo {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 40px 12px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(5, 5, 18, 0.92) 40%, rgba(5, 5, 18, 0));
+  display: grid; gap: 10px;
+}
+.vivo-entradas { list-style: none; margin: 0; padding: 0 70px 0 0; display: grid; gap: 6px; }
+.vivo-entradas li {
+  display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; font-size: 13.5px; color: rgba(255, 255, 255, 0.85);
+  padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); animation: aparecer 0.4s var(--ease) both;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.vivo-entradas li strong { color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.vivo-bolita { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 800; color: #070816; }
+.vivo-nota { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+.vivo-nota.ambar { color: var(--amber); }
+.vivo-accion { position: relative; display: grid; gap: 8px; }
+.vivo-xeno { position: absolute; left: 4px; bottom: calc(100% + 4px); }
+.vivo-xeno .xeno-globo { font-size: 13px; padding: 6px 11px; left: 80%; bottom: 60%; }
+.vivo-entradas + .vivo-accion .vivo-xeno, .vivo-nota + .vivo-accion .vivo-xeno { display: none; }
+
+.vivo-entrar { display: grid; gap: 6px; }
+.vivo-entrar-fila { display: flex; gap: 8px; align-items: center; }
+.vivo-entrar-input {
+  flex: 1; min-width: 0; height: 52px; padding: 0 18px; border-radius: 999px; font-size: 16px; color: #fff; outline: none;
+  border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(10px);
+}
+.vivo-entrar-input::placeholder { color: rgba(255, 255, 255, 0.6); }
+.vivo-entrar-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25); }
+.vivo-entrar-input.como { display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, 0.85); }
+.vivo-entrar-btn {
+  height: 52px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: var(--f-display); font-weight: 800; font-size: 16px; color: #fff; text-decoration: none;
+  background: linear-gradient(135deg, #ff2d6f, #ff4d9d 45%, #8b5cf6); box-shadow: 0 8px 24px -6px rgba(255, 45, 111, 0.7);
+  transition: transform 0.15s var(--ease);
+}
+.vivo-entrar-btn:active { transform: scale(0.95); }
+.vivo-entrar-btn:disabled { opacity: 0.75; }
+.vivo-entrar-btn.ancho { width: 100%; }
+.vivo-girando { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: girar 0.8s linear infinite; }
+.vivo-error { font-size: 13.5px; font-weight: 600; color: #fff; background: rgba(251, 113, 133, 0.9); padding: 6px 12px; border-radius: 12px; width: fit-content; }
+.vivo-dentro {
+  display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 6px; border-radius: 999px;
+  background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.5);
+}
+.vivo-dentro.recien { animation: aparecer 0.45s var(--ease) both; }
+.vivo-dentro-check { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--green); color: #052b1d; }
+.vivo-dentro-nombre { flex: 1; min-width: 0; font-family: var(--f-display); font-weight: 800; font-size: 17px; color: #fff; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vivo-dentro-num { font-weight: 700; font-size: 15px; color: #fff; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+html.ligero .vivo-redondo, html.ligero .vivo-boton-circulo, html.ligero .vivo-entrar-input { backdrop-filter: none; }
+@media (prefers-reduced-motion: reduce) { .vivo-burbuja, .vivo-entradas li { animation: none; } }
+
+/* ---------- Sala: letra e interacción ---------- */
+.vivo-titulo { font-family: var(--f-display); font-weight: 800; letter-spacing: -0.025em; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.55); }
+.vivo-premio { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); }
+.vivo-dato { font-family: var(--f-texto); letter-spacing: 0; }
+.vivo-dato.late { animation: late-cifra 0.5s var(--ease); }
+@keyframes late-cifra { 40% { transform: scale(1.18); background: rgba(255, 77, 157, 0.55); } }
+.vivo-chip.vivo-rojo { animation: respira 2.4s ease-in-out infinite; }
+@keyframes respira { 50% { box-shadow: 0 0 26px rgba(255, 45, 111, 0.85); } }
+.vivo-boton-etq { font-family: var(--f-texto); font-weight: 600; letter-spacing: 0.01em; }
+.vivo-boton-circulo.pop { animation: pop 0.38s var(--ease); }
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.28); } 70% { transform: scale(0.94); } 100% { transform: scale(1); } }
+.vivo-centro-etq { font-family: var(--f-texto); font-weight: 700; }
+.vivo-entrar-input { font-family: var(--f-texto); font-weight: 500; }
+.vivo-toque {
+  position: absolute; z-index: 5; pointer-events: none; font-size: 84px; line-height: 1;
+  transform: translate(-50%, -50%); animation: toque 0.9s var(--ease) both; filter: drop-shadow(0 6px 18px rgba(255, 77, 157, 0.6));
+}
+@keyframes toque {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(var(--giro)); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(var(--giro)); }
+  45% { transform: translate(-50%, -50%) scale(0.95) rotate(var(--giro)); }
+  100% { opacity: 0; transform: translate(-50%, -110%) scale(1.05) rotate(var(--giro)); }
+}
+.vivo-dentro { position: relative; }
+.vivo-confeti { position: absolute; left: 25px; top: 50%; width: 0; height: 0; pointer-events: none; }
+.vivo-confeti i {
+  position: absolute; width: 7px; height: 11px; border-radius: 2px; background: var(--c);
+  animation: confeti 0.9s var(--ease) both;
+}
+@keyframes confeti {
+  from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-70px) rotate(220deg) scale(0.6); opacity: 0; }
+}
+.vivo-dentro.recien .vivo-dentro-num { animation: late-cifra 0.6s 0.15s var(--ease) both; }
+.cargando-pagina { min-height: 60vh; }
+@media (prefers-reduced-motion: reduce) { .vivo-toque, .vivo-confeti, .vivo-dato.late, .vivo-chip.vivo-rojo, .vivo-boton-circulo.pop { animation: none !important; } }

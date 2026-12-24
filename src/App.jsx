@@ -1,28 +1,32 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Barra from "./components/Barra";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Inicio from "./pages/Inicio";
-import SorteoDetalle from "./pages/SorteoDetalle";
-import Verificar from "./pages/Verificar";
+const SorteoDetalle = lazy(() => import("./pages/SorteoDetalle"));
+const Verificar = lazy(() => import("./pages/Verificar"));
 import Sala from "./pages/Sala";
-import MisNumeros from "./pages/MisNumeros";
-import Entrar from "./pages/Entrar";
-import Registro from "./pages/Registro";
-import Recuperar from "./pages/Recuperar";
-import Cuenta from "./pages/Cuenta";
-import { Bases, Privacidad, ComoFunciona } from "./pages/Textos";
-import Pulso from "./pages/admin/Pulso";
-import AdminSorteos from "./pages/admin/AdminSorteos";
-import AdminPagos from "./pages/admin/AdminPagos";
-import AdminUsuarios from "./pages/admin/AdminUsuarios";
-import AdminFinanzas from "./pages/admin/Finanzas";
-import AdminConfiguracion from "./pages/admin/AdminConfiguracion";
-import AdminEnVivo from "./pages/admin/AdminEnVivo";
+const MisNumeros = lazy(() => import("./pages/MisNumeros"));
+const Entrar = lazy(() => import("./pages/Entrar"));
+const Registro = lazy(() => import("./pages/Registro"));
+const Recuperar = lazy(() => import("./pages/Recuperar"));
+const Cuenta = lazy(() => import("./pages/Cuenta"));
+const Bases = lazy(() => import("./pages/Textos").then((m) => ({ default: m.Bases })));
+const Privacidad = lazy(() => import("./pages/Textos").then((m) => ({ default: m.Privacidad })));
+const ComoFunciona = lazy(() => import("./pages/Textos").then((m) => ({ default: m.ComoFunciona })));
+const Pulso = lazy(() => import("./pages/admin/Pulso"));
+const AdminSorteos = lazy(() => import("./pages/admin/AdminSorteos"));
+const AdminPagos = lazy(() => import("./pages/admin/AdminPagos"));
+const AdminUsuarios = lazy(() => import("./pages/admin/AdminUsuarios"));
+const AdminFinanzas = lazy(() => import("./pages/admin/Finanzas"));
+const AdminConfiguracion = lazy(() => import("./pages/admin/AdminConfiguracion"));
+const AdminEnVivo = lazy(() => import("./pages/admin/AdminEnVivo"));
 import Codigo from "./pages/Codigo";
-import Tv from "./pages/Tv";
+const Tv = lazy(() => import("./pages/Tv"));
 import Ambiente from "./components/Ambiente";
 
+// Lo que abre quien llega desde el QR (inicio, código y sala) va en el primer archivo; lo demás se
+// descarga solo cuando se visita, para que la primera carga en un celular modesto sea rápida.
 const admin = (el) => <ProtectedRoute rolRequerido="ADMIN">{el}</ProtectedRoute>;
 const conSesion = (el) => <ProtectedRoute>{el}</ProtectedRoute>;
 
@@ -33,7 +37,9 @@ function App() {
   return (
     <>
       {!pathname.startsWith("/tv") && <Ambiente decoracion={!pathname.startsWith("/admin")} />}
-      {!pathname.startsWith("/admin") && !pathname.startsWith("/tv") && <Barra />}
+      {/* La sala en vivo y la transmisión van a pantalla completa, sin barras */}
+      {!pathname.startsWith("/admin") && !pathname.startsWith("/tv") && !pathname.endsWith("/en-vivo") && <Barra />}
+      <Suspense fallback={<div className="cargando-pagina" aria-busy="true" />}>
       <Routes>
         <Route path="/" element={<Inicio />} />
         <Route path="/sorteos" element={<Navigate to="/" replace />} />
@@ -65,6 +71,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </>
   );
 }
