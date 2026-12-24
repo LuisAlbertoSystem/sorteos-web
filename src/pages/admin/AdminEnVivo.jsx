@@ -134,7 +134,7 @@ export default function AdminEnVivo() {
               <h2 style={{ fontSize: 18 }}><Radio size={17} style={{ verticalAlign: -3, color: "var(--pink)" }} /> En antena</h2>
               <select className="entrada" style={{ maxWidth: 320, minHeight: 40 }} value={antena ?? 0}
                 onChange={(e) => cambiar({ sorteoEnAntena: Number(e.target.value) }, Number(e.target.value) ? "Sala puesta en antena" : "Antena vacía")}>
-                <option value={0}>— Ninguna (pantalla de espera) —</option>
+                <option value={0}>{!ajustes || (antena && !abiertas.some((s) => s.id === antena)) ? "Cargando…" : "— Ninguna (pantalla de espera) —"}</option>
                 {abiertas.map((s) => <option key={s.id} value={s.id}>#{s.id} · {s.titulo} · {s.estado.toLowerCase()}</option>)}
               </select>
             </div>
