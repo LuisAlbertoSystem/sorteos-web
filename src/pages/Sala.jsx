@@ -143,7 +143,12 @@ export default function Sala() {
   } else if (funcion?.etapa === "lluvia" && premios > 1) {
     centro = <p className="pastilla-latido">Del {ordinal(premios)} al 1.er premio</p>;
   } else if (fin && yapaPendiente) {
-    centro = <p className="pastilla-latido pastilla-yapa">Todavía queda la Yapa · no te vayas</p>;
+    centro = <p className="pastilla-latido pastilla-yapa">{gane ? "¡Ganaste! Y todavía queda la Yapa" : "Todavía queda la Yapa · no te vayas"}</p>;
+  } else if (fin && gane) {
+    // Al final el mensaje va en el centro: abajo está el podio y XENO lo taparía
+    centro = <p className="pastilla-latido pastilla-gane">¡Ganaste! ¡Felicidades!</p>;
+  } else if (fin && misVendidos) {
+    centro = <p className="pastilla-latido">¡Gracias por jugar! Te esperamos en el próximo</p>;
   }
 
   const compartir = async () => {
@@ -158,10 +163,6 @@ export default function Sala() {
   if (estado === "ACTIVO" && gratis && !yo) xenoDice = `${tema.saludo || "¡Hola!"} Escribe tu nombre y entra gratis`;
   else if (estado === "ACTIVO" && yo) xenoDice = "¡Listo, ya estás dentro! Quédate para ver el sorteo";
   else if (estado === "CERRADO") xenoDice = "¡Ya casi! En unos segundos empieza el sorteo";
-  else if (yapaFoco) xenoDice = "¡Sale la Yapa!";
-  else if (fin && yapaPendiente) xenoDice = "¡Quédate! Todavía queda un premio extra";
-  else if (gane) xenoDice = "¡Ganaste! ¡Felicidades!";
-  else if (fin && misVendidos) xenoDice = "¡Gracias por jugar! Te esperamos en el próximo";
 
   return (
     <div className="vivo">
@@ -276,7 +277,7 @@ function ReglasSala({ s, premiosPuestos }) {
     <ul className="reglas">
       <li>{s.acceso === "GRATIS" ? "Entras gratis con tu nombre: una vez por persona." : "Participas con los números que compres."}</li>
       <li>
-        {premios === 1 ? "Hay 1 ganador." : `Hay ${premios} ganadores; se muestran del ${ordinal(premios)} al 1.º.`}
+        {premios === 1 ? "Hay 1 ganador." : `Hay ${premios} ganadores; se muestran del ${ordinal(premios)} al 1.er premio.`}
         {cofre.length > 0 && <> Premios: {cofre.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}.</>}
       </li>
       {s.suplentes > 0 && <li>Si un ganador no responde, el premio pasa a los suplentes en su orden.</li>}

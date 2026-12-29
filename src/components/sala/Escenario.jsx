@@ -18,6 +18,12 @@ export default function Escenario({
   const suplentes = resultados.filter((r) => r.posicion > premios);
   // Cofre: cada puesto puede tener su propio premio (el 1.º, el 2.º…)
   const premioDe = (pos) => premiosPuestos[pos - 1] || null;
+  // Con muchas filas (premios + suplentes + Yapa), el podio se compacta para que entre completo
+  // En una repetición, la Yapa ya revelada vuelve a aparecer recién al final
+  const yapaVisible = funcion?.etapa === "fin" ? yapa : [];
+  const filas = reveladas.length + (funcion?.suplentesVisibles && suplentes.length ? 1 : 0) + yapaVisible.length;
+  // También mientras hay un nombre en el foco: el podio deja espacio al nombre grande
+  const compacto = filas >= 4 || Boolean(foco);
 
   return (
     <div className="escenario">
@@ -42,8 +48,8 @@ export default function Escenario({
         <Foco key={`yapa-${yapaFoco.r.posicion}`} r={yapaFoco.r} avance={yapaFoco.avance} total={total} mio={mios.has(yapaFoco.r.numero)} premio={premioYapa} yapa />
       )}
 
-      {reveladas.length > 0 && (
-        <ol className="podio" aria-label="Ganadores revelados">
+      {reveladas.length > 0 && !yapaFoco && (
+        <ol className={`podio ${compacto ? "compacto" : ""}`} aria-label="Ganadores revelados">
           {reveladas.map((pos) => {
             const r = resultados.find((x) => x.posicion === pos);
             if (!r) return null;
@@ -67,7 +73,7 @@ export default function Escenario({
               Suplentes: {suplentes.map((r) => `${r.nombre} (n.º ${numeroTxt(r.numero, total)})`).join(" · ")}
             </li>
           )}
-          {yapa.map((r) => (
+          {yapaVisible.map((r) => (
             <li key={`yapa-${r.posicion}`} className={`podio-fila yapa ${mios.has(r.numero) ? "mio" : ""}`}>
               <span className="fila" style={{ gap: 12, minWidth: 0 }}>
                 <span className="podio-pos">Yapa</span>

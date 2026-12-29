@@ -165,8 +165,6 @@ export default function Tv() {
     encima = <div className="tv-grande"><span className="tv-etq">Empieza en</span><span className="tv-cifra iris-txt">{Math.max(1, Math.ceil((s.inicioFuncionMs - ahora) / 1000))}</span></div>;
   } else if (funcion?.etapa === "lluvia" && premios > 1) {
     encima = <p className="pastilla-latido tv-pastilla">Del {ordinal(premios)} al 1.er premio</p>;
-  } else if (funcion?.etapa === "fin" && yapaPendiente) {
-    encima = <p className="pastilla-latido tv-pastilla pastilla-yapa">Todavía queda la Yapa · no te vayas</p>;
   } else if (estado === "CANCELADO") {
     encima = <div className="tv-grande"><span className="tv-etq">Sala cancelada</span></div>;
   }
@@ -184,7 +182,8 @@ export default function Tv() {
             {s?.premio && (
               <p className="tv-premio"><Gift className="tv-regalo" aria-hidden="true" /> {s.premio}</p>
             )}
-            {s && <ChipsSala s={s} grande />}
+            {/* Antes de la función: qué se juega. Durante y después, el espacio es para el podio */}
+            {s && (estado === "ACTIVO" || estado === "CERRADO") && <ChipsSala s={s} grande />}
           </header>
 
           <div className="tv-escenario">
@@ -228,7 +227,14 @@ export default function Tv() {
               </div>
             </div>
           )}
-          {s && funcion?.etapa === "fin" && (
+          {/* Con el podio lleno, el aviso de la Yapa va abajo, donde no tapa a nadie */}
+          {s && funcion?.etapa === "fin" && yapaPendiente && (
+            <div className="tv-entrar tv-verificar tv-yapa" role="status">
+              <span className="tv-entrar-titulo">Todavía queda la Yapa</span>
+              <span className="tv-sub">{s.premioYapa ? `${s.premioYapa} · ` : ""}no te vayas: sale en un momento</span>
+            </div>
+          )}
+          {s && funcion?.etapa === "fin" && !yapaPendiente && (
             <div className="tv-entrar tv-verificar">
               <span className="tv-entrar-titulo">Resultado verificable</span>
               <span className="tv-sub">Compruébalo en {base.replace(/^https?:\/\//, "")}/sorteos/{s.sorteoId}/verificar</span>

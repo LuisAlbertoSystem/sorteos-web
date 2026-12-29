@@ -1194,7 +1194,14 @@ button.chip:hover { background: rgba(var(--c), 0.14); border-style: solid; }
 button.chip:active { transform: scale(0.96); }
 button.chip:focus-visible { outline: 2px solid rgb(var(--c)); outline-offset: 2px; }
 .tarjeta-img > .chip { position: absolute; top: 14px; left: 14px; z-index: 2; background-color: rgba(7, 8, 22, 0.62); }
-.vivo-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; padding-right: 8px; }
+/* En la sala, una sola fila que se desliza con el dedo: no tapa la lluvia */
+.vivo-chips {
+  display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 2px -14px 0; padding: 2px 14px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+}
+.vivo-chips::-webkit-scrollbar { display: none; }
+.vivo-chips .chips { display: contents; }
 .vivo-chips .chip { background-color: rgba(7, 8, 22, 0.5); }
 .tv-lienzo .chips { gap: 0.8cqh; }
 .tv-lienzo .chip-grande { font-size: 1.5cqh; padding: 0.5cqh 1.3cqh 0.5cqh 1cqh; gap: 0.6cqh; }
@@ -1240,3 +1247,22 @@ button.chip:focus-visible { outline: 2px solid rgb(var(--c)); outline-offset: 2p
 .ganador-nombre { font-family: var(--f-display); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ganador-cosa { font-size: 12.5px; color: #ffd27a; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ganador-comprobar { margin-top: auto; align-self: flex-start; color: var(--green); border-color: rgba(52, 211, 153, 0.5); }
+
+/* Podio compacto: premio al lado del nombre y filas más bajas, para que entre todo */
+.podio.compacto { gap: 6px; }
+.podio.compacto .podio-fila { padding: 8px 14px; border-radius: 14px; }
+.podio.compacto .podio-quien { flex-direction: row; align-items: baseline; gap: 8px; }
+.podio.compacto .podio-nombre { font-size: 15.5px; flex: none; max-width: 55%; }
+.podio.compacto .podio-premio { font-size: 12px; }
+.podio.compacto .podio-fila.suplentes { font-size: 12px; padding: 7px 14px; }
+.tv-lienzo .podio.compacto { gap: 0.7cqh; }
+.tv-lienzo .podio.compacto .podio-fila { padding: 0.75cqh 1.5cqh; }
+.tv-lienzo .podio.compacto .podio-nombre { font-size: 1.85cqh; }
+.tv-lienzo .podio.compacto .podio-premio { font-size: 1.3cqh; }
+/* En la transmisión el foco va más arriba: debajo queda sitio para el podio compacto */
+.tv-lienzo .foco { inset: 7% 0 auto; }
+.tv-lienzo .foco-caja { gap: 0.6cqh; }
+.pastilla-gane { border: 1px solid rgba(52, 211, 153, 0.7); color: #bbf7d0; font-weight: 700; }
+.btn-yapa:hover:not(:disabled) { background: linear-gradient(135deg, #ffe08a, #ffb020); box-shadow: 0 12px 30px -10px rgba(255, 176, 32, 0.8); }
+.tv-entrar.tv-yapa { border-color: rgba(255, 196, 64, 0.7); background: linear-gradient(135deg, rgba(255, 176, 32, 0.22), rgba(255, 77, 157, 0.14)), rgba(7, 8, 22, 0.7); }
+.tv-entrar.tv-yapa .tv-entrar-titulo { color: #ffe3a3; }
