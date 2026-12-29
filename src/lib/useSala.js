@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../api/axios";
-import { duracionFuncion, estadoFuncion } from "./lluvia";
+import { TIEMPOS, duracionFuncion, estadoFuncion } from "./lluvia";
 import { mensajeError } from "./format";
 import { useAhora, useSondeo } from "./hooks";
 
@@ -86,7 +86,28 @@ export function useSala(id, { rapido = false, repetirDesdeMs = null } = {}) {
     : null;
   const enFuncion = Boolean(funcion && funcion.etapa !== "fin");
 
+  // ---------- La Yapa: premio extra que sale del MISMO sorteo, revelado aparte por el anfitrión ----------
+  const yapa = useMemo(() => s?.yapa ?? [], [s]);
+  const premiosPuestos = useMemo(() => s?.premiosPuestos ?? [], [s]);
+  const yapaRevelada = Boolean(s?.yapaRevelada);
+  const yapaPendiente = estado === "FINALIZADO" && (s?.yapas || 0) > 0 && !yapaRevelada;
+  // Quien ya estaba mirando ve la revelación animada; quien llega después la ve ya fija en el podio
+  const [yapaVista, setYapaVista] = useState({ id: null, revelada: false, desde: null });
+  if (s && yapaVista.id !== s.sorteoId) {
+    setYapaVista({ id: s.sorteoId, revelada: yapaRevelada, desde: null });
+  } else if (s && !yapaVista.revelada && yapaRevelada) {
+    setYapaVista({ id: s.sorteoId, revelada: true, desde: local });
+  }
+  const yapaMs = yapaVista.desde != null ? local - yapaVista.desde : null;
+  const yapaPaso = yapaMs != null && yapa.length ? Math.floor(yapaMs / TIEMPOS.porPremioMs) : null;
+  const yapaFoco = yapaPaso != null && yapaPaso < yapa.length
+    ? { r: yapa[yapaPaso], avance: (yapaMs % TIEMPOS.porPremioMs) / TIEMPOS.porPremioMs }
+    : null;
+  // Mientras la Yapa sale, el podio la muestra solo hasta la que ya pasó por el foco
+  const yapaFija = yapaPaso == null ? yapa : yapa.slice(0, Math.min(yapaPaso, yapa.length));
+
   const cada = estado === "CERRADO" ? 1500
+    : yapaPendiente && !enFuncion ? 2000
     : enFuncion ? 3000
       : estado === "ACTIVO" ? (rapido ? 2000 : s?.acceso === "GRATIS" ? 3000 : 5000)
         : rapido ? 3000 : 8000;
@@ -94,6 +115,7 @@ export function useSala(id, { rapido = false, repetirDesdeMs = null } = {}) {
 
   return {
     s, error, conexion, ahora, estado, resultados, premios, suplentes, funcion, enFuncion, inicio,
+    premiosPuestos, yapa: yapaFija, yapaFoco, yapaPendiente,
     repetir: () => setRepeticion(ahora + 1500), repitiendo: repeticion !== null || repAnfitrion !== null, recargar: cargar,
   };
 }

@@ -7,7 +7,8 @@ import Reacciones from "../components/sala/Reacciones";
 import EntrarGratis from "../components/sala/EntrarGratis";
 import Xeno from "../components/Xeno";
 import { Decoracion } from "../components/Ambiente";
-import { Aviso, Esqueleto } from "../components/ui";
+import { Aviso, Esqueleto, Hoja } from "../components/ui";
+import { Chip, ChipsSala } from "../components/Chip";
 import { useSala } from "../lib/useSala";
 import { useEnVivo } from "../lib/envivo";
 import { temaVigente } from "../lib/temas";
@@ -37,11 +38,14 @@ export default function Sala() {
   const enVivo = useEnVivo(10000);
   const enAntena = enVivo?.sorteoEnAntena != null && String(enVivo.sorteoEnAntena) === String(id);
   const tema = temaVigente(enVivo);
-  const { s, error, conexion, ahora, estado, resultados, premios, funcion, enFuncion, inicio, repetir, repitiendo } =
-    useSala(id, { repetirDesdeMs: enAntena ? enVivo?.repetirDesdeMs : null });
+  const {
+    s, error, conexion, ahora, estado, resultados, premios, funcion, enFuncion, inicio, repetir, repitiendo,
+    premiosPuestos, yapa, yapaFoco, yapaPendiente,
+  } = useSala(id, { repetirDesdeMs: enAntena ? enVivo?.repetirDesdeMs : null });
   const [vendidos, setVendidos] = useState([]);
   const [misNumeros, setMisNumeros] = useState([]);
   const [copiado, setCopiado] = useState(false);
+  const [reglas, setReglas] = useState(false);
   const [toques, setToques] = useState([]);
   const ultimoToque = useRef({ t: 0, x: 0, y: 0 });
   const idToque = useRef(0);
@@ -121,7 +125,7 @@ export default function Sala() {
   const misVendidos = mios.size;
   const chance = misVendidos ? probabilidad(misVendidos, Math.max(s.vendidos, misVendidos), s.cantidadGanadores) : 0;
   const fin = funcion?.etapa === "fin";
-  const gane = fin && resultados.some((r) => r.posicion <= premios && mios.has(r.numero));
+  const gane = fin && (resultados.some((r) => r.posicion <= premios && mios.has(r.numero)) || yapa.some((r) => mios.has(r.numero)));
   const enlace = gratis ? `${window.location.origin}/j/${s.codigo}` : window.location.href.split("#")[0];
 
   // Lo que se ve en el centro: una cifra grande y una etiqueta corta. Nada más.
@@ -138,6 +142,8 @@ export default function Sala() {
     centro = <Centro etq="Empieza en" cifra={Math.max(1, Math.ceil((inicio - ahora) / 1000))} />;
   } else if (funcion?.etapa === "lluvia" && premios > 1) {
     centro = <p className="pastilla-latido">Del {ordinal(premios)} al 1.er premio</p>;
+  } else if (fin && yapaPendiente) {
+    centro = <p className="pastilla-latido pastilla-yapa">Todavía queda la Yapa · no te vayas</p>;
   }
 
   const compartir = async () => {
@@ -152,6 +158,8 @@ export default function Sala() {
   if (estado === "ACTIVO" && gratis && !yo) xenoDice = `${tema.saludo || "¡Hola!"} Escribe tu nombre y entra gratis`;
   else if (estado === "ACTIVO" && yo) xenoDice = "¡Listo, ya estás dentro! Quédate para ver el sorteo";
   else if (estado === "CERRADO") xenoDice = "¡Ya casi! En unos segundos empieza el sorteo";
+  else if (yapaFoco) xenoDice = "¡Sale la Yapa!";
+  else if (fin && yapaPendiente) xenoDice = "¡Quédate! Todavía queda un premio extra";
   else if (gane) xenoDice = "¡Ganaste! ¡Felicidades!";
   else if (fin && misVendidos) xenoDice = "¡Gracias por jugar! Te esperamos en el próximo";
 
@@ -171,6 +179,10 @@ export default function Sala() {
           mios={mios}
           apagado={estado === "CERRADO" || estado === "CANCELADO"}
           encima={centro}
+          premiosPuestos={premiosPuestos}
+          premioYapa={s.premioYapa}
+          yapa={yapa}
+          yapaFoco={yapaFoco}
         />
 
         {/* Arriba: volver, «en vivo» y lo esencial del sorteo */}
@@ -187,7 +199,15 @@ export default function Sala() {
           </div>
           <h1 className="vivo-titulo">{s.titulo}</h1>
           {s.premio && <p className="vivo-premio"><Gift size={15} /> {s.premio}</p>}
+          <div className="vivo-chips">
+            <ChipsSala s={s} />
+            <Chip tipo="reglas" onClick={() => setReglas(true)} aria-haspopup="dialog">Reglas</Chip>
+          </div>
         </header>
+
+        <Hoja abierta={reglas} onCerrar={() => setReglas(false)} titulo="Cómo funciona esta sala">
+          <ReglasSala s={s} premiosPuestos={premiosPuestos} />
+        </Hoja>
 
         {/* Derecha: íconos redondos, como en TikTok */}
         <nav className="vivo-riel" aria-label="Acciones">
@@ -245,6 +265,28 @@ export default function Sala() {
         </footer>
       </div>
     </div>
+  );
+}
+
+/** Las reglas en cinco líneas, con los datos de esta sala. */
+function ReglasSala({ s, premiosPuestos }) {
+  const premios = s.cantidadGanadores || 1;
+  const cofre = premiosPuestos.filter(Boolean);
+  return (
+    <ul className="reglas">
+      <li>{s.acceso === "GRATIS" ? "Entras gratis con tu nombre: una vez por persona." : "Participas con los números que compres."}</li>
+      <li>
+        {premios === 1 ? "Hay 1 ganador." : `Hay ${premios} ganadores; se muestran del ${ordinal(premios)} al 1.º.`}
+        {cofre.length > 0 && <> Premios: {cofre.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}.</>}
+      </li>
+      {s.suplentes > 0 && <li>Si un ganador no responde, el premio pasa a los suplentes en su orden.</li>}
+      {s.yapas > 0 && (
+        <li>
+          Al final hay {s.yapas === 1 ? "una Yapa" : `${s.yapas} Yapas`}{s.premioYapa ? ` (${s.premioYapa})` : ""}: sale del mismo sorteo, entre quienes no salieron antes, y se muestra cuando el anfitrión la revela.
+        </li>
+      )}
+      <li>Nadie sabe antes quién gana: el resultado se calcula con una señal pública y puedes comprobarlo tú mismo en «Verificar».</li>
+    </ul>
   );
 }
 

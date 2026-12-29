@@ -151,7 +151,10 @@ function Inicio() {
 
         {resultados.length > 0 && (
           <section className="seccion">
-            <div className="cabeza"><div><span className="etq">Ganadores</span><h2>Últimos resultados</h2></div></div>
+            <div className="cabeza">
+              <div><span className="etq">Ganadores</span><h2>Últimos resultados</h2></div>
+              <Link to="/ganadores" className="btn btn-chico"><ShieldCheck size={15} /> Ver todos y comprobar</Link>
+            </div>
             <div className="panel lista-filas" style={{ padding: "6px 14px" }}>
               {resultados.slice(0, 8).map((s) => (
                 <Link key={s.id} to={`/sorteos/${s.id}`} className="fila-enlace">

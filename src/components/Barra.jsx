@@ -25,6 +25,7 @@ function Barra() {
           </Link>
           <nav className="nav" aria-label="Principal">
             <NavLink to="/" end className={a}>Sorteos</NavLink>
+            <NavLink to="/ganadores" className={a}>Ganadores</NavLink>
             {logueado && <NavLink to="/mis-numeros" className={a}>Mis números</NavLink>}
             {logueado && <NavLink to="/cuenta" className={a}>Cuenta</NavLink>}
             {admin && (

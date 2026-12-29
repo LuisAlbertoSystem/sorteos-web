@@ -10,6 +10,8 @@ import { useNotita } from "../../lib/notita";
 import { fijarEnVivo, useEnVivo } from "../../lib/envivo";
 import { TEMAS, temaVigente } from "../../lib/temas";
 import { mensajeError, plural, restante } from "../../lib/format";
+import { duracionFuncion } from "../../lib/lluvia";
+import { ChipsSala } from "../../components/Chip";
 import { useAhora, useSondeo } from "../../lib/hooks";
 
 /** Fecha y hora de Lima dentro de `min` minutos, como la espera el servidor (sin zona). */
@@ -20,7 +22,7 @@ function enLima(min) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
 
-const RAPIDA = { titulo: "", premio: "", ganadores: 1, numeros: 1000, minutos: 5 };
+const RAPIDA = { titulo: "", premio: "", ganadores: 1, numeros: 1000, minutos: 5, yapas: 0, premioYapa: "", puestos: "" };
 
 /**
  * Panel del anfitrión (privado). La pantalla pública de transmisión es /tv: este panel nunca sale
@@ -66,6 +68,9 @@ export default function AdminEnVivo() {
     setError("");
     try {
       const g = Number(f.ganadores) || 1;
+      const yapas = Number(f.yapas) || 0;
+      // Cofre: una línea por puesto, en orden (1.º, 2.º…). Las que sobran se ignoran.
+      const premiosPuestos = f.puestos.split("\n").map((x) => x.trim()).slice(0, g);
       const { data } = await api.post("/sorteos", {
         titulo: f.titulo.trim(),
         premio: f.premio.trim() || null,
@@ -76,6 +81,9 @@ export default function AdminEnVivo() {
         modalidad: "LLUVIA",
         cantidadGanadores: g,
         suplentes: Math.min(3, g),
+        yapas,
+        premioYapa: yapas > 0 ? f.premioYapa.trim() || null : null,
+        premiosPuestos: premiosPuestos.some(Boolean) ? premiosPuestos : [],
         fechaSorteo: Number(f.minutos) > 0 ? enLima(Number(f.minutos)) : null,
       });
       await cambiar({ sorteoEnAntena: data.id }, `Sala «${data.titulo}» creada y en antena. Código ${data.codigo}`);
@@ -103,6 +111,11 @@ export default function AdminEnVivo() {
   };
 
   const sala = antena != null && salaLeida?.sorteoId === antena ? salaLeida : null;
+  const ahoraSrvSala = ahora + (sala?.desfase || 0);
+  // La Yapa se revela cuando termina la función de los premios, para no pisar la revelación
+  const funcionTerminada = sala?.inicioFuncionMs == null
+    || ahoraSrvSala >= sala.inicioFuncionMs + duracionFuncion(sala.cantidadGanadores, Math.max(0, (sala.resultados?.length || 0) - sala.cantidadGanadores));
+  const yapaPorRevelar = sala?.estado === "FINALIZADO" && sala.yapas > 0 && !sala.yapaRevelada;
   if (!ajustes) return <AdminLayout etq="Transmisión" titulo="En vivo"><p className="tenue">Cargando…</p></AdminLayout>;
 
   const tema = temaVigente(ajustes);
@@ -161,6 +174,13 @@ export default function AdminEnVivo() {
                       <Lock size={15} /> Cerrar inscripciones y sortear
                     </button>
                   )}
+                  {yapaPorRevelar && (
+                    <button className="btn btn-yapa" disabled={!funcionTerminada}
+                      title={funcionTerminada ? undefined : "Espera a que terminen de salir los premios"}
+                      onClick={() => accion("yapa", null, "¡La Yapa sale ahora en todas las pantallas!")}>
+                      <Sparkles size={15} /> {funcionTerminada ? "Revelar la Yapa" : "La Yapa, al terminar la función"}
+                    </button>
+                  )}
                   {sala.estado === "FINALIZADO" && (
                     <button className="btn" onClick={() => cambiar({ repetir: true }, "Repetición en todas las pantallas")}><RotateCcw size={15} /> Repetir la función</button>
                   )}
@@ -171,6 +191,10 @@ export default function AdminEnVivo() {
                     <button className="btn btn-peligro btn-chico" onClick={() => accion("cancelar", "¿Cancelar esta sala? No se sorteará.", "Sala cancelada")}><XCircle size={14} /> Cancelar</button>
                   )}
                 </div>
+                <ChipsSala s={sala} />
+                {sala.yapa?.length > 0 && (
+                  <p style={{ fontSize: 14 }}>Yapa{sala.premioYapa ? ` (${sala.premioYapa})` : ""}: <strong style={{ color: "var(--ink)" }}>{sala.yapa.map((r) => r.nombre).join(" · ")}</strong></p>
+                )}
                 {sala.nuevos?.length > 0 && (
                   <p className="tenue" style={{ fontSize: 13 }}>Últimos en entrar: {sala.nuevos.map((n) => n.nombre).join(" · ")}</p>
                 )}
@@ -197,6 +221,27 @@ export default function AdminEnVivo() {
                 </select>
               </div>
             </div>
+            <details className="extras">
+              <summary>Cofre y Yapa (opcional)</summary>
+              <div className="campo">
+                <label htmlFor="rc">Premio de cada puesto <span className="tenue">(una línea por puesto: 1.º, 2.º…)</span></label>
+                <textarea id="rc" className="entrada" rows={Math.min(5, Math.max(2, Number(f.ganadores) || 1))} maxLength={2400}
+                  value={f.puestos} onChange={(e) => setF({ ...f, puestos: e.target.value })} placeholder={"Audífonos\nParlante\nTaza"} />
+              </div>
+              <div className="dos-campos">
+                <div className="campo"><label htmlFor="ry">Yapa <span className="tenue">(premio extra al final)</span></label>
+                  <select id="ry" className="entrada" value={f.yapas} onChange={(e) => setF({ ...f, yapas: e.target.value })}>
+                    <option value={0}>Sin Yapa</option>
+                    {[1, 2, 3].map((n) => <option key={n} value={n}>{n === 1 ? "1 Yapa" : `${n} Yapas`}</option>)}
+                  </select>
+                </div>
+                <div className="campo"><label htmlFor="ryp">Premio de la Yapa</label>
+                  <input id="ryp" className="entrada" maxLength={200} disabled={!Number(f.yapas)} value={f.premioYapa}
+                    onChange={(e) => setF({ ...f, premioYapa: e.target.value })} placeholder="Taza de XENO" />
+                </div>
+              </div>
+              <p className="tenue" style={{ fontSize: 12.5 }}>La Yapa sale del mismo sorteo verificable, entre quienes no salieron antes. Tú decides cuándo mostrarla con «Revelar la Yapa».</p>
+            </details>
             <button className="btn btn-senal btn-grande" disabled={ocupado}><Plus size={17} /> Crear y poner en antena</button>
           </form>
 

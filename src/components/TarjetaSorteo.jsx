@@ -1,17 +1,20 @@
 import { Link } from "react-router-dom";
-import { Trophy, ShieldCheck, CloudRain } from "lucide-react";
+import { Trophy, ShieldCheck } from "lucide-react";
 import { archivoUrl } from "../api/axios";
 import Armadillo from "./Armadillo";
-import { Estado, Medidor } from "./ui";
+import { Medidor } from "./ui";
+import { Chip, ChipsSala } from "./Chip";
+import { chipEstado } from "../lib/chips";
 import { monto, numeroTxt } from "../lib/format";
 
 /** Imagen del sorteo; si no tiene foto, el degradado de siempre con el armadillo. */
 export function ImagenSorteo({ sorteo: s, tamArmadillo = 96 }) {
   const imagen = archivoUrl(s.imagenUrl);
+  const estado = chipEstado(s.estado);
   return (
     <div className="tarjeta-img" style={imagen ? { backgroundImage: `url("${imagen}")` } : undefined}>
       {!imagen && <Armadillo size={tamArmadillo} />}
-      <Estado estado={s.estado} texto={s.estado === "ACTIVO" ? "En vivo" : undefined} />
+      {estado ? <Chip tipo={estado.tipo}>{estado.texto}</Chip> : <span className="chip chip-precio"><span>Cancelado</span></span>}
       {s.estado !== "FINALIZADO" && <span className="precio-flotante">{s.acceso === "GRATIS" ? "Gratis" : monto(s.precioPorNumero)}</span>}
     </div>
   );
@@ -27,9 +30,7 @@ function TarjetaSorteo({ sorteo: s }) {
         <div>
           <h3>{s.titulo}</h3>
           {s.premio && <p style={{ fontSize: 14, marginTop: 4 }}>{s.premio}</p>}
-          {s.modalidad === "LLUVIA" && (
-            <span className="lluvia-etq" style={{ marginTop: 8 }}><CloudRain size={13} /> Lluvia de nombres · {s.cantidadGanadores} {s.cantidadGanadores === 1 ? "premio" : "premios"}</span>
-          )}
+          <div style={{ marginTop: 10 }}><ChipsSala s={s} sinPrecio /></div>
         </div>
         {finalizado ? (
           <div className="fila-sep" style={{ marginTop: "auto" }}>

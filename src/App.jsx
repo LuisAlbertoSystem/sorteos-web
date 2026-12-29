@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Inicio from "./pages/Inicio";
 const SorteoDetalle = lazy(() => import("./pages/SorteoDetalle"));
 const Verificar = lazy(() => import("./pages/Verificar"));
+const Ganadores = lazy(() => import("./pages/Ganadores"));
 import Sala from "./pages/Sala";
 const MisNumeros = lazy(() => import("./pages/MisNumeros"));
 const Entrar = lazy(() => import("./pages/Entrar"));
@@ -46,6 +47,7 @@ function App() {
         <Route path="/sorteos/:id" element={<SorteoDetalle />} />
         <Route path="/sorteos/:id/verificar" element={<Verificar />} />
         <Route path="/sorteos/:id/en-vivo" element={<Sala />} />
+        <Route path="/ganadores" element={<Ganadores />} />
         <Route path="/j" element={<Codigo />} />
         <Route path="/j/:codigo" element={<Codigo />} />
         <Route path="/tv" element={<Tv />} />

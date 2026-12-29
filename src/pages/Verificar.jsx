@@ -98,7 +98,10 @@ function Verificar() {
   const urlFaro = `${FARO.puntos[0]}/${FARO.cadena}/public/${v.rondaFaro}`;
   const v2 = v.algoritmo === "lecherazos-v2";
   const posiciones = detalle.ganador?.posiciones || v.posiciones || [];
-  const etiquetaPos = (p) => (p <= v.cantidadGanadores ? `${ordinal(p)} premio` : `Suplente ${p - v.cantidadGanadores}`);
+  // Después de premios y suplentes vienen las Yapas: mismas cuentas, mismo sorteo
+  const conSuplentes = v.cantidadGanadores + (v.suplentes ?? Infinity);
+  const etiquetaPos = (p) => (p <= v.cantidadGanadores ? `${ordinal(p)} premio`
+    : p <= conSuplentes ? `Suplente ${p - v.cantidadGanadores}` : `Yapa ${p - conSuplentes}`);
 
   return (
     <main className="marco pagina" style={{ maxWidth: 820 }}>

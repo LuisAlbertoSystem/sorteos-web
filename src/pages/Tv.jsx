@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { Gift, Users } from "lucide-react";
 import Escenario from "../components/sala/Escenario";
 import Xeno from "../components/Xeno";
+import { ChipsSala } from "../components/Chip";
 import { Decoracion } from "../components/Ambiente";
 import { useEnVivo } from "../lib/envivo";
 import { useSala } from "../lib/useSala";
@@ -25,7 +26,7 @@ export default function Tv() {
   const enVivo = useEnVivo(2000);
   const id = idFijo ?? enVivo?.sorteoEnAntena ?? null;
   const tema = temaVigente(enVivo);
-  const { s, ahora, estado, resultados, premios, funcion, enFuncion, conexion } =
+  const { s, ahora, estado, resultados, premios, funcion, enFuncion, conexion, premiosPuestos, yapa, yapaFoco, yapaPendiente } =
     useSala(id, { rapido: true, repetirDesdeMs: enVivo?.repetirDesdeMs });
   const [zonas, setZonas] = useState(() => new URLSearchParams(window.location.search).has("zonas"));
   const [audio, setAudio] = useState(false);
@@ -76,6 +77,17 @@ export default function Tv() {
     return () => clearInterval(t);
   }, [conSonido, conVoz]);
 
+  // ---------- la Yapa: un nombre más, con su propio anuncio ----------
+  const ultimaYapa = useRef(null);
+  useEffect(() => {
+    const p = yapaFoco?.r.posicion ?? null;
+    if (p !== null && p !== ultimaYapa.current) {
+      if (conSonido) sonidos.revela();
+      if (conVoz) hablar(`¡La Yapa${s?.premioYapa ? `, ${s.premioYapa}` : ""}! Para ${yapaFoco.r.nombre}`, { prioridad: true });
+    }
+    ultimaYapa.current = p;
+  });
+
   // ---------- sonidos y voz de la función ----------
   const ultimoFoco = useRef(null);
   const ultimasReveladas = useRef(0);
@@ -90,11 +102,14 @@ export default function Tv() {
     if (f !== null && f !== ultimoFoco.current) {
       if (conSonido) sonidos.revela();
       const r = resultados.find((x) => x.posicion === f);
-      if (conVoz && r) hablar(`${ORDINAL_VOZ[f] ? `${ORDINAL_VOZ[f]} premio` : `premio ${f}`}: ${r.nombre}`, { prioridad: true });
+      const cual = premiosPuestos[f - 1] ? `, ${premiosPuestos[f - 1]}` : "";
+      if (conVoz && r) hablar(`${ORDINAL_VOZ[f] ? `${ORDINAL_VOZ[f]} premio` : `premio ${f}`}${cual}: ${r.nombre}`, { prioridad: true });
     }
     if (funcion.reveladas.length > ultimasReveladas.current && conSonido) sonidos.fija(funcion.reveladas.at(-1) === 1);
     if (funcion.etapa === "fin" && ultimoFoco.current !== "fin" && ultimasReveladas.current > 0 && conVoz) {
-      hablar("¡Felicidades a los ganadores! Y gracias a todos por participar.");
+      hablar(yapaPendiente
+        ? "¡Felicidades a los ganadores! Y no se vayan: todavía queda la Yapa."
+        : "¡Felicidades a los ganadores! Y gracias a todos por participar.");
     }
     ultimoFoco.current = funcion.etapa === "fin" ? "fin" : f;
     ultimasReveladas.current = funcion.reveladas.length;
@@ -110,6 +125,8 @@ export default function Tv() {
   else if (estado === "ACTIVO") xenoDice = bienvenida ? `¡Hola, ${bienvenida.nombre}!` : "Escanea y entra gratis";
   else if (estado === "CERRADO") xenoDice = "¡Ya casi! En unos segundos empieza el sorteo";
   else if (enFuncion) { xenoDice = "¡Atentos!"; xenoAnimo = "habla"; }
+  else if (yapaFoco) { xenoDice = "¡Sale la Yapa!"; xenoAnimo = "habla"; }
+  else if (funcion?.etapa === "fin" && yapaPendiente) { xenoDice = "¡No se vayan! Queda la Yapa"; xenoAnimo = "habla"; }
   else if (funcion?.etapa === "fin") { xenoDice = "¡Felicidades!"; xenoAnimo = "celebra"; }
   if (bienvenida) xenoAnimo = "saluda";
 
@@ -148,6 +165,8 @@ export default function Tv() {
     encima = <div className="tv-grande"><span className="tv-etq">Empieza en</span><span className="tv-cifra iris-txt">{Math.max(1, Math.ceil((s.inicioFuncionMs - ahora) / 1000))}</span></div>;
   } else if (funcion?.etapa === "lluvia" && premios > 1) {
     encima = <p className="pastilla-latido tv-pastilla">Del {ordinal(premios)} al 1.er premio</p>;
+  } else if (funcion?.etapa === "fin" && yapaPendiente) {
+    encima = <p className="pastilla-latido tv-pastilla pastilla-yapa">Todavía queda la Yapa · no te vayas</p>;
   } else if (estado === "CANCELADO") {
     encima = <div className="tv-grande"><span className="tv-etq">Sala cancelada</span></div>;
   }
@@ -165,6 +184,7 @@ export default function Tv() {
             {s?.premio && (
               <p className="tv-premio"><Gift className="tv-regalo" aria-hidden="true" /> {s.premio}</p>
             )}
+            {s && <ChipsSala s={s} grande />}
           </header>
 
           <div className="tv-escenario">
@@ -178,6 +198,10 @@ export default function Tv() {
                 mios={new Set()}
                 apagado={estado === "CERRADO" || estado === "CANCELADO"}
                 encima={encima}
+                premiosPuestos={premiosPuestos}
+                premioYapa={s.premioYapa}
+                yapa={yapa}
+                yapaFoco={yapaFoco}
               />
             ) : (
               <div className="escenario"><div className="escenario-encima"><div className="tv-grande"><span className="tv-etq">Lecherazos</span><span className="tv-cifra iris-txt">Pronto</span></div></div></div>
