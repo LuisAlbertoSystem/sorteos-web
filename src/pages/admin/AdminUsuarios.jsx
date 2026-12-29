@@ -1,64 +1,55 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, MessageCircle } from "lucide-react";
 import api from "../../api/axios";
 import AdminLayout from "../../layouts/AdminLayout";
-import { Reveal } from "../../components/ui";
-import { mensajeError } from "../../lib/format";
+import { Aviso, Esqueleto } from "../../components/ui";
+import { linkWhatsapp } from "../../lib/format";
 
 function AdminUsuarios() {
-  const [usuarios, setUsuarios] = useState([]);
-  const [busqueda, setBusqueda] = useState("");
+  const [usuarios, setUsuarios] = useState(null);
+  const [q, setQ] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api.get("/usuarios")
-      .then((r) => setUsuarios(r.data))
-      .catch((err) => setError(mensajeError(err, "No se pudieron cargar los usuarios")));
+    api.get("/usuarios").then((r) => setUsuarios(r.data)).catch(() => setError("No se pudieron cargar las personas"));
   }, []);
 
-  const visibles = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    return usuarios.filter((u) => `${u.nombre} ${u.correo}`.toLowerCase().includes(q));
-  }, [usuarios, busqueda]);
+  const lista = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (usuarios || []).filter((u) => !t || [u.nombre, u.correo, u.telefono].some((x) => (x || "").toLowerCase().includes(t)));
+  }, [usuarios, q]);
 
   return (
-    <AdminLayout
-      eyebrow="Personas"
-      title="Usuarios"
-      acciones={
-        <div className="card" style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 999 }}>
-          <Search size={16} color="#7f7ca8" />
-          <input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre o correo"
-            style={{ background: "none", border: "none", outline: "none", color: "inherit", font: "inherit", width: 240 }}
-          />
+    <AdminLayout etq="Comunidad" titulo="Personas" acciones={usuarios && <span className="etq">{usuarios.length} cuentas</span>}>
+      <div className="pila-g">
+        <div className="fila" style={{ maxWidth: 420 }}>
+          <Search size={16} className="tenue" />
+          <input className="entrada" placeholder="Buscar por nombre, correo o celular" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-      }
-    >
-      {error && <div className="msg msg-error">{error}</div>}
-      <Reveal className="card panel">
-        <p className="muted" style={{ marginBottom: 12 }}>{usuarios.length} cuentas registradas</p>
-        {visibles.length === 0 ? (
-          <div className="empty">No hay usuarios que coincidan.</div>
-        ) : (
-          <div className="table-wrap">
-            <table className="tbl">
-              <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th></tr></thead>
+        {error && <Aviso tipo="error">{error}</Aviso>}
+        {!usuarios && !error && <Esqueleto alto={200} />}
+        {usuarios && (
+          <div className="panel tabla-caja">
+            <table className="tabla">
+              <thead><tr><th>Nombre</th><th>Correo</th><th>Celular</th><th>Rol</th></tr></thead>
               <tbody>
-                {visibles.map((u) => (
-                  <tr key={u.id}>
-                    <td><strong>{u.nombre}</strong></td>
-                    <td className="muted">{u.correo}</td>
-                    <td><span className={`badge ${u.rol === "ADMIN" ? "badge-activo" : "badge-disponible"}`}>{u.rol}</span></td>
-                  </tr>
-                ))}
+                {lista.map((u) => {
+                  const wsp = linkWhatsapp(u.telefono && (u.telefono.length === 9 ? `51${u.telefono}` : u.telefono), `Hola ${u.nombre}`);
+                  return (
+                    <tr key={u.id}>
+                      <td>{u.nombre}</td>
+                      <td className="suave">{u.correo}</td>
+                      <td className="mono suave">{u.telefono ? (wsp ? <a href={wsp} target="_blank" rel="noreferrer"><MessageCircle size={13} style={{ verticalAlign: -2 }} /> {u.telefono}</a> : u.telefono) : "—"}</td>
+                      <td><span className={`estado ${u.rol === "ADMIN" ? "estado-activo" : ""}`}>{u.rol === "ADMIN" ? "Admin" : "Cliente"}</span></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+            {lista.length === 0 && <div className="vacio">Nadie coincide con «{q}».</div>}
           </div>
         )}
-      </Reveal>
+      </div>
     </AdminLayout>
   );
 }

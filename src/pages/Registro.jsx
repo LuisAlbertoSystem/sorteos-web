@@ -1,78 +1,75 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { UserPlus } from "lucide-react";
-import Armadillo from "../components/Armadillo";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../api/axios";
-import { mensajeError } from "../lib/format";
-import AuthVisual from "../components/AuthVisual";
+import Acceso from "../components/Acceso";
+import { Aviso } from "../components/ui";
+import { guardarSesion } from "../lib/sesion";
+import { mensajeError, camposError, soloDigitos, destinoSeguro } from "../lib/format";
 
 function Registro() {
-  const [form, setForm] = useState({ nombre: "", correo: "", telefono: "", password: "" });
-  const [error, setError] = useState("");
-  const [enviando, setEnviando] = useState(false);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const volver = destinoSeguro(params.get("volver"));
+  const [f, setF] = useState({ nombre: "", correo: "", telefono: "", password: "", aceptaTerminos: false });
+  const [error, setError] = useState("");
+  const [campos, setCampos] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const cambiar = (e) => setF({ ...f, [e.target.name]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const handleSubmit = async (e) => {
+  const crear = async (e) => {
     e.preventDefault();
     setError("");
+    setCampos({});
     setEnviando(true);
     try {
-      await api.post("/usuarios", form);
-      navigate("/login", { state: { registrado: true } });
+      await api.post("/usuarios", { ...f, correo: f.correo.trim(), telefono: soloDigitos(f.telefono) || null });
+      // Entramos directo: nadie quiere escribir su contraseña dos veces seguidas
+      const { data } = await api.post("/login", { correo: f.correo.trim(), password: f.password });
+      guardarSesion(data);
+      navigate(volver, { replace: true });
     } catch (err) {
-      setError(mensajeError(err, "No se pudo crear la cuenta. Revisa los datos."));
+      setError(mensajeError(err, "No se pudo crear la cuenta"));
+      setCampos(camposError(err));
     } finally {
       setEnviando(false);
     }
   };
 
   return (
-    <div className="auth-shell">
-      <AuthVisual
-        titulo={<>Tu suerte empieza con un <span className="gradient-text">registro</span>.</>}
-        texto="Crea tu cuenta, elige tu número y sigue el sorteo desde tu celular o computadora."
-      />
-      <div className="auth-form">
-        <div className="card auth-card rise">
-          <div className="brand" style={{ marginBottom: 18 }}>
-            <span className="brand-mark"><Armadillo size={38} /></span>
-            <span className="gradient-text">Lecherazos</span>
+    <Acceso titulo="Una cuenta, todos tus números." texto="Te avisamos por correo cuando confirmemos tu pago y si tu número sale ganador.">
+      <div className="pila-g">
+        <div><span className="etq">Crear cuenta</span><h1 style={{ fontSize: 30, marginTop: 8 }}>Empecemos</h1></div>
+        <form className="formulario" onSubmit={crear}>
+          <div className="campo">
+            <label htmlFor="nombre">Nombre y apellido</label>
+            <input id="nombre" name="nombre" className="entrada" autoComplete="name" value={f.nombre} onChange={cambiar} required autoFocus />
+            {campos.nombre && <span className="ayuda" style={{ color: "var(--rojo)" }}>{campos.nombre}</span>}
           </div>
-          <h2>Crear cuenta</h2>
-          <p style={{ marginBottom: 22 }}>Toma menos de un minuto.</p>
-
-          {error && <div className="msg msg-error">{error}</div>}
-
-          <form onSubmit={handleSubmit}>
-            <div className="field">
-              <label htmlFor="nombre">Nombre completo</label>
-              <input id="nombre" className="input" name="nombre" value={form.nombre} onChange={handleChange} required />
-            </div>
-            <div className="field">
-              <label htmlFor="correo">Correo</label>
-              <input id="correo" className="input" type="email" name="correo" value={form.correo} onChange={handleChange} required />
-            </div>
-            <div className="field">
-              <label htmlFor="tel">Celular (opcional)</label>
-              <input id="tel" className="input" type="tel" name="telefono" value={form.telefono} onChange={handleChange} placeholder="Para avisarte si ganas" />
-            </div>
-            <div className="field">
-              <label htmlFor="pass">Contraseña (mínimo 6 caracteres)</label>
-              <input id="pass" className="input" type="password" name="password" value={form.password} onChange={handleChange} required minLength={6} />
-            </div>
-            <button type="submit" className="btn btn-primary btn-block" disabled={enviando}>
-              <UserPlus size={17} /> {enviando ? "Creando…" : "Crear cuenta"}
-            </button>
-          </form>
-
-          <p style={{ fontSize: 14, marginTop: 22, textAlign: "center" }}>
-            ¿Ya tienes cuenta? <Link to="/login" style={{ color: "var(--cyan)", fontWeight: 600 }}>Inicia sesión</Link>
-          </p>
-        </div>
+          <div className="campo">
+            <label htmlFor="correo">Correo</label>
+            <input id="correo" name="correo" className="entrada" type="email" autoComplete="email" value={f.correo} onChange={cambiar} required />
+            {campos.correo && <span className="ayuda" style={{ color: "var(--rojo)" }}>{campos.correo}</span>}
+          </div>
+          <div className="campo">
+            <label htmlFor="telefono">Celular (opcional)</label>
+            <input id="telefono" name="telefono" className="entrada" inputMode="tel" autoComplete="tel" placeholder="999 999 999" value={f.telefono} onChange={cambiar} />
+            <span className="ayuda">Para escribirte por WhatsApp si hay algo con tu pago o tu premio.</span>
+          </div>
+          <div className="campo">
+            <label htmlFor="clave">Contraseña</label>
+            <input id="clave" name="password" className="entrada" type="password" autoComplete="new-password" minLength={6} value={f.password} onChange={cambiar} required />
+            <span className="ayuda">Mínimo 6 caracteres.</span>
+          </div>
+          <label className="marcar">
+            <input type="checkbox" name="aceptaTerminos" checked={f.aceptaTerminos} onChange={cambiar} required />
+            <span>Soy mayor de 18 años y acepto las <Link to="/bases" target="_blank">bases</Link> y la <Link to="/privacidad" target="_blank">política de privacidad</Link>.</span>
+          </label>
+          {error && <Aviso tipo="error">{error}</Aviso>}
+          <button className="btn btn-senal btn-grande" disabled={enviando || !f.aceptaTerminos}>{enviando ? "Creando…" : "Crear cuenta"}</button>
+        </form>
+        <p style={{ fontSize: 14 }}>¿Ya tienes cuenta? <Link to={`/entrar?volver=${encodeURIComponent(volver)}`}>Entra</Link></p>
       </div>
-    </div>
+    </Acceso>
   );
 }
 

@@ -1,16 +1,40 @@
-# React + Vite
+# sorteos-web · Lecherazos
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend de Lecherazos: sorteos con ganador verificable, pago por Yape o Plin y panel de administración.
+React 19 + Vite, sin framework de estilos. Contrato con el backend: `docs/CONTRATO-V2.md` del repo `sorteos-api`.
 
-Currently, two official plugins are available:
+## Correr en local
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev          # http://localhost:5173; /api y /uploads se pasan a http://localhost:8080
+```
 
-## React Compiler
+Para apuntar a otro backend en desarrollo: `VITE_BACKEND=http://otra-maquina:8080 npm run dev`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm test             # pruebas (algoritmo de verificación con vector fijo compartido con el backend)
+npm run lint
+npm run build
+```
 
-## Expanding the ESLint configuration
+## Producción
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+La imagen Docker (nginx) sirve la SPA y hace de proxy de `/api/` y `/uploads/` hacia `api:8080`: una sola puerta y el mismo origen, sin CORS.
+`VITE_API_ORIGIN` solo hace falta si la API vive en otro dominio. El despliegue completo está en `DESPLIEGUE.md` del repo `sorteos-api`.
+
+## Lenguaje visual «Señal»
+
+- Vacío casi negro, una sola señal (`--senal`, verde bioluminiscente) para las acciones, ámbar para «esperando» y la iridiscencia solo para lo tuyo y para el ganador.
+- Unbounded (títulos y cifras), Geist (texto) y Geist Mono (códigos y etiquetas). Las fuentes van incluidas en el proyecto (`@fontsource`), sin depender de Google Fonts.
+- Los estados llevan siempre texto y punto, nunca solo color. Con `prefers-reduced-motion` se apagan las animaciones.
+
+## Piezas clave
+
+| Archivo | Qué hace |
+|---|---|
+| `src/components/Cumulo.jsx` | El tablero como cúmulo de estrellas (espiral áurea en canvas). Dos capas, lupa táctil, búsqueda rápida del punto tocado. Aguanta 100 000 números. |
+| `src/components/HojaPago.jsx` | Pago de uno o varios números con un solo Yape: datos para copiar, QR, código y foto del voucher. |
+| `src/lib/verificacion.js` | Algoritmo `lecherazos-v1` y verificación de la firma BLS del faro drand, en el navegador. |
+| `src/pages/Verificar.jsx` | Comprueba el resultado sin confiar en nuestro servidor. |
+| `src/pages/admin/AdminPagos.jsx` | Bandeja de pagos con atajos de teclado (J/K, Enter, L). |

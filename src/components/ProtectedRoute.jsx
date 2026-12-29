@@ -1,15 +1,12 @@
 import { Navigate, useLocation } from "react-router-dom";
-import { estaLogueado, getRol } from "../lib/sesion";
+import { useSesion } from "../lib/hooks";
 
 function ProtectedRoute({ children, rolRequerido }) {
   const location = useLocation();
+  const { logueado, admin } = useSesion();
 
-  if (!estaLogueado()) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-  if (rolRequerido && getRol() !== rolRequerido) {
-    return <Navigate to="/sorteos" replace />;
-  }
+  if (!logueado) return <Navigate to={`/entrar?volver=${encodeURIComponent(location.pathname)}`} replace />;
+  if (rolRequerido === "ADMIN" && !admin) return <Navigate to="/" replace />;
   return children;
 }
 
